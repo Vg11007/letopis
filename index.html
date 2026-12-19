@@ -625,17 +625,31 @@ function tabNotes(){
     <div class="row"><button class="btn" data-d="squeeze">Сжать записи моделью</button>${s.notesBak ? '<button class="btn" data-d="unsqueeze">Вернуть до сжатия</button>' : ''}</div>
     <div style="height:16px"></div><p class="hint">Закреплено сообщений: ${s.msgs.filter(m => m.pin).length}. Закреплённые идут в память дословно, даже когда выпадают из окна истории.</p>`;
 }
+/* Заготовки моделей: адрес и название уже заполнены, остаётся вставить ключ. Названия моделей у провайдеров меняются — их всегда можно поправить. */
+const PRESETS = [
+  {name:'Gemini Flash (бесплатно)', url:'https://generativelanguage.googleapis.com/v1beta/openai', model:'gemini-3.8-flash', temp:null, key:'Ключ: aistudio.google.com/apikey. Бесплатный уровень с дневными лимитами; к проекту не должна быть привязана оплата. Название модели можно сменить на другую версию Gemini.'},
+  {name:'OpenRouter: Nemotron 3 Ultra (бесплатно)', url:'https://openrouter.ai/api/v1', model:'nvidia/nemotron-3-ultra-550b-a55b:free', temp:null, key:'Ключ: openrouter.ai/settings/keys. Бесплатно, но с дневным лимитом запросов; разовое пополнение баланса сильно его поднимает.'},
+  {name:'OpenRouter: любая бесплатная', url:'https://openrouter.ai/api/v1', model:'openrouter/free', temp:null, key:'Ключ: openrouter.ai/settings/keys. Каждый запрос уходит случайной бесплатной модели, поэтому стиль от хода к ходу может меняться. Хорошо для пробы.'},
+  {name:'LLM7 (бесплатно)', url:'https://api.llm7.io/v1', model:'default', temp:null, key:'Работает даже без ключа. Бесплатный токен для больших лимитов: token.llm7.io. Вместо default можно указать fast или pro.'},
+  {name:'DeepSeek V4 Pro', url:'https://api.deepseek.com', model:'deepseek-v4-pro', temp:1, key:'Ключ: platform.deepseek.com (платно, пополнение баланса). Для ролевых игр DeepSeek советует температуру 1.0 — уже стоит.'},
+  {name:'DeepSeek Flash', url:'https://api.deepseek.com', model:'deepseek-flash', temp:1, key:'Ключ: platform.deepseek.com. Быстрее и дешевле Pro, но слабее в длинных играх.'},
+  {name:'LM Studio (на этом ПК)', url:'http://localhost:1234/v1', model:'', temp:null, key:'Ключ не нужен. Запусти сервер в LM Studio и впиши название загруженной модели. Работает только на том ПК, где стоит LM Studio.'}
+];
 function tabModels(){
   const ed = ui.medit ? (D.models.find(m => m.id === ui.medit) || ui.mnew) : null;
   if(ed) return `<h3>${ui.mnew ? 'Новая модель' : 'Модель'}</h3>
     ${fld('Название для себя', `<input data-m="name" value="${esc(ed.name)}" placeholder="Gemini Flash">`)}
     ${fld('Адрес API', `<input data-m="url" value="${esc(ed.url)}" placeholder="https://generativelanguage.googleapis.com/v1beta/openai" autocapitalize="off" spellcheck="false">`, 'Любой OpenAI-совместимый: Gemini — https://generativelanguage.googleapis.com/v1beta/openai; OpenRouter — https://openrouter.ai/api/v1; LM Studio — http://localhost:1234/v1')}
-    ${fld('Ключ API', `<input data-m="key" type="password" value="${esc(ed.key)}" autocomplete="off">`)}
+    ${fld('Ключ API', `<input data-m="key" type="password" value="${esc(ed.key)}" autocomplete="off">`, ed.hint ? esc(ed.hint) : '')}
     ${fld('Точное название модели', `<input data-m="model" value="${esc(ed.model)}" placeholder="gemini-3.5-flash" autocapitalize="off" spellcheck="false">`)}
     ${fld('Температура', `<input data-m="temp" type="number" step="0.05" min="0" max="2" value="${esc(ed.temp == null ? '' : ed.temp)}" placeholder="${D.settings.temp}">`, 'Пусто — общая из настроек. Выше — смелее и образнее, ниже — точнее.')}
     <div class="row"><button class="btn acc" data-d="msave">Сохранить</button><button class="btn" data-d="mtest">Проверить</button><button class="btn" data-d="mcancel">Назад</button>${ui.mnew ? '' : '<button class="btn danger" data-d="mdel">Удалить</button>'}</div>
     <p class="hint" id="mres"></p>`;
-  return `<button class="btn acc big" data-d="madd">＋ Добавить модель</button><div style="height:12px"></div>` +
+  return `<button class="btn acc big" data-d="madd">＋ Добавить модель вручную</button>
+    <details class="card" style="margin-top:10px" ${D.models.length ? '' : 'open'}><summary style="cursor:pointer;font-weight:600">Готовые заготовки</summary>
+    <p class="hint">Адрес и название модели уже заполнены — останется вставить ключ.</p>
+    ${PRESETS.map((p, i) => `<button class="btn" style="width:100%;text-align:left;margin-bottom:6px" data-d="mpreset" data-i="${i}">${esc(p.name)}</button>`).join('')}</details>
+    <div style="height:12px"></div>` +
     (D.models.map(m => `<div class="card ${D.defModel === m.id ? 'cur' : ''}"><div class="row"><div class="grow"><b>${esc(m.name)}</b><div class="muted" style="font-size:13px">${esc(m.model)}</div></div><button class="btn" data-d="medit" data-id="${m.id}">Изменить</button></div>
       <label class="sw" style="margin:10px 0 0"><input type="radio" name="defm" data-def="${m.id}" ${D.defModel === m.id ? 'checked' : ''}><span>По умолчанию для новых игр</span></label></div>`).join('') || '<p class="muted">Моделей пока нет.</p>');
 }
@@ -687,6 +701,7 @@ $('#dbody').addEventListener('click', async e => {
   else if(d === 'expS') download(s.name, {sessions:[s]});
   else if(d === 'expAll') download('Летопись Лайт', {models:D.models.map(m => Object.assign({}, m, {key:''})), sessions:D.order.map(id => S[id])});
   else if(d === 'imp') $('#impFile').click();
+  else if(d === 'mpreset'){ const p = PRESETS[+b.dataset.i]; ui.mnew = {id:uid(), name:p.name, url:p.url, key:'', model:p.model, temp:p.temp, hint:p.key}; ui.medit = ui.mnew.id; renderDrawer(); }
   else if(d === 'madd'){ ui.mnew = {id:uid(), name:'', url:'', key:'', model:'', temp:null}; ui.medit = ui.mnew.id; renderDrawer(); }
   else if(d === 'medit'){ ui.medit = b.dataset.id; ui.mnew = null; renderDrawer(); }
   else if(d === 'mcancel'){ ui.medit = null; ui.mnew = null; renderDrawer(); }
@@ -694,6 +709,7 @@ $('#dbody').addEventListener('click', async e => {
     const ed = D.models.find(m => m.id === ui.medit) || ui.mnew;
     if(!ed.url || !ed.model){ toast('Нужны адрес API и название модели'); return; }
     if(!ed.name) ed.name = ed.model;
+    delete ed.hint;
     ed.temp = ed.temp === '' || ed.temp == null ? null : num(ed.temp, null);
     if(ui.mnew){ D.models.push(ui.mnew); if(!D.defModel) D.defModel = ui.mnew.id; const s2 = cur(); if(s2 && !s2.modelId){ s2.modelId = ui.mnew.id; saveS(s2); } }
     ui.medit = null; ui.mnew = null; saveIdx(); renderDrawer(); render(); toast('Модель сохранена');
