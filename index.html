@@ -139,7 +139,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const num = (v, d) => { const n = parseFloat(v); return isNaN(n) ? d : n; };
 
 /* ---------- Хранение: общий индекс + каждая сессия отдельным ключом ---------- */
-const DEF = {models:[], defModel:'', cur:'', order:[], settings:{budget:45000, temp:0.9, tags:true, recall:true, keepFull:12, nudgeEvery:6, nudgeAfter:8, eventChance:10, eventTone:'even', lang:'ru', antiRep:true, typeSpeed:30, coreWorld:3000, coreHero:1500, coreNotes:2000, arcTok:700}};
+const DEF = {models:[], defModel:'', cur:'', order:[], settings:{budget:45000, temp:0.9, tags:true, recall:true, keepFull:12, nudgeEvery:6, nudgeAfter:8, eventChance:10, eventTone:'even', lang:'ru', antiRep:true, typeSpeed:30, coreWorld:3000, coreHero:1500, coreNotes:2000, arcTok:700, netRetry:2}, calib:{}};
 let D, S = {};
 /* Хранение: список игр и настройки — в localStorage (мало и нужно сразу), сами игры — в IndexedDB.
    IndexedDB пишет в фоне, не подвешивая страницу, и не упирается в лимит ~5 МБ, в который длинные игры уже не влезают.
@@ -350,6 +350,24 @@ function nudgeText(s, turn){
 }
 const CORE_TAIL = '[Веди сцену от поступка героя: покажи, к чему он привёл прямо сейчас. Одна линия на ответ. Новые люди, вести и происшествия — только если у них есть причина в сцене или есть подсказка о событии. Крючок в конце не обязателен.]';
 const PLAN_TAIL = '[Сначала обдумай ход. Самой первой строкой ответа напиши служебную строку, одним абзацем, коротко (не больше 70 слов, обычно меньше): [[замысел: что именно сделал герой и какого это масштаба; к чему это ведёт прямо сейчас; кого это задело, чего этот человек теперь хочет и почему; какая одна линия будет в ответе; что сюда добавлять не нужно]]. Игрок её не видит. После неё пустая строка и сам ответ, написанный по этому замыслу.]';
+/* ---------- Поправка подсчёта токенов ----------
+   Скрипт считает токены на глаз, а агрегатор присылает точное число. Для каждой модели помним 5 последних отношений «точно / на глаз»
+   и берём середину. Нужны хотя бы два замера, чтобы один странный ответ сервера не обрезал историю. Ниже 1 не опускаемся:
+   некоторые серверы не считают кэшированную часть, и тогда запрос разросся бы сверх лимита. */
+const calKey = m => m.url + '|' + m.model;
+function calib(m){
+  const a = m && D.calib && D.calib[calKey(m)];
+  if(!Array.isArray(a) || a.length < 2) return 1;
+  const b = [...a].sort((x, y) => x - y);
+  return clamp(b[Math.floor((b.length - 1) / 2)], 1, 2.5);
+}
+function calNote(m, messages, real){
+  const raw = messages.reduce((a, x) => a + est(x.content), 0);
+  if(!(real > 0) || raw < 3000) return;
+  if(!D.calib) D.calib = {};
+  D.calib[calKey(m)] = (D.calib[calKey(m)] || []).concat(Math.round(real / raw * 100) / 100).slice(-5);
+  saveIdxSoon();
+}
 function buildPrompt(s, opt){
   const H = s.msgs.filter(m => (m.role === 'user' || m.role === 'gm') && !m.err && !m.pending && m.text);
   const st = D.settings, keep = clamp(parseInt(st.keepFull) || 12, 4, 60);
@@ -357,12 +375,19 @@ function buildPrompt(s, opt){
   const cost = m => est(m.t >= s.fullT ? m.text : comp(m));
   let sys = sysText(s);
   const mem = memText(s);
-  const avail = st.budget - est(sys) - est(mem) - (st.recall ? 1700 : 0) - (parseInt(st.arcTok) || 0) - 300;
+  const k = calib(modelOf(s)), bud = st.budget / k;     // лимит в «единицах на глаз»
+  const avail = bud - est(sys) - est(mem) - (st.recall ? 1700 : 0) - (parseInt(st.arcTok) || 0) - 300;
+  /* Лимит заметно вырос (подняли в настройках или сменили модель) — возвращаем в окно ходы, которые раньше не помещались */
+  if(s.cutT && !s.cutB) s.cutB = bud;
+  if(s.cutT && bud > s.cutB * 1.25){ s.cutT = 0; s.cutB = 0; }
+  /* Закреплённые сообщения идут дословно, даже когда выпали из окна, поэтому их место тоже считаем */
+  let pinTok = H.reduce((a, m) => a + (m.pin && m.t < s.cutT ? est(m.text) : 0), 0);
   let win = H.filter(m => m.t >= s.cutT), total = win.reduce((a, m) => a + cost(m), 0);
-  if(total > avail){
-    while(win.length > 6 && total > avail * 0.7){ total -= cost(win[0]); win.shift(); }
-    s.cutT = win[0].t;
+  if(total + pinTok > avail){
+    while(win.length > 6 && total + pinTok > avail * 0.7){ total -= cost(win[0]); if(win[0].pin) pinTok += est(win[0].text); win.shift(); }
+    s.cutT = win[0].t; s.cutB = bud;
   }
+  const parts = {rules:Math.round(est(sys) * k), mem:Math.round((est(mem) + pinTok) * k), hist:Math.round(total * k)};
   const dropped = H.filter(m => m.t < s.cutT);
   const pins = dropped.filter(m => m.pin);
   if(pins.length) sys += '\n\nЗАКРЕПЛЁННЫЕ МОМЕНТЫ ИЗ ПРОШЛОГО (дословно):\n' + pins.map(m => (m.role === 'user' ? 'Игрок: ' : 'Ведущий: ') + m.text.replace(/\[\[[\s\S]*?\]\]/g, '').trim()).join('\n---\n');
@@ -409,7 +434,7 @@ function buildPrompt(s, opt){
   }
   msgs[msgs.length - 1].content = '[ПАМЯТЬ ВЕДУЩЕГО — не слова игрока, а текущее состояние игры от скрипта. Это железные факты: они важнее всего, что противоречит им в истории.]\n' + mem + '\n[Конец памяти]\n\n' + msgs[msgs.length - 1].content;
   const all = [{role:'system', content:sys}].concat(msgs);
-  return {messages:all, info:{tok:all.reduce((a, m) => a + est(m.content), 0), inWin:win.length, dropped:dropped.length, comp:win.filter(m => m.t < s.fullT).length, recall:!!rc, arc:ar.hits.length, nudge:!!nd, rep:rp.length, qEnd:qe}, arcHits:ar.hits};
+  return {messages:all, info:{tok:Math.round(all.reduce((a, m) => a + est(m.content), 0) * k), parts, inWin:win.length, dropped:dropped.length, comp:win.filter(m => m.t < s.fullT).length, recall:!!rc, arc:ar.hits.length, nudge:!!nd, rep:rp.length, qEnd:qe}, arcHits:ar.hits};
 }
 
 /* ---------- Анти-повтор: скрипт сам находит обороты, которые модель повторяет из ответа в ответ ----------
@@ -468,16 +493,29 @@ function endpoint(u){
 const stripThink = t => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/^\s+/, '');
 /* Модели, которые не приняли настройку размышления: второй раз её не шлём, чтобы ход не срывался */
 const NO_EFF = new Set();
+/* Сбой связи: сервер не ответил или оборвал ответ. Такой запрос можно повторить. Остановку игроком сбоем не считаем */
+const netErr = e => {
+  if(e && e.name === 'AbortError') return e;
+  const x = new Error('Связь с сервером модели оборвалась, ответа нет. Ход сохранён: нажми «Повторить». Если не помогает, проверь интернет и VPN, адрес модели в настройках или выбери другую модель.');
+  x.net = true; return x;
+};
+const NET_CODES = new Set([408, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524]);
+/* Пауза перед повтором; кнопка остановки прерывает и её */
+const pause = (ms, signal) => new Promise((ok, no) => {
+  const stop = () => { clearTimeout(t); const e = new Error('Остановлено'); e.name = 'AbortError'; no(e); };
+  const t = setTimeout(() => { if(signal) signal.removeEventListener('abort', stop); ok(); }, ms);
+  if(signal){ if(signal.aborted) stop(); else signal.addEventListener('abort', stop, {once:true}); }
+});
 async function callModel(m, messages, onText, signal, opt){
   opt = opt || {};
   const stream = opt.stream !== false;
   const body = {model:m.model, messages, temperature:num(m.temp, D.settings.temp), stream};
   const eff = opt.effort && !NO_EFF.has(m.url + '|' + m.model) ? opt.effort : ''; if(eff) body.reasoning_effort = eff;
   if(opt.max) body.max_tokens = opt.max;   // в игре длина ответа не ограничивается: думающим моделям нужен запас
-  const r = await fetch(endpoint(m.url), {method:'POST', signal, headers:Object.assign({'Content-Type':'application/json'}, m.key ? {Authorization:'Bearer ' + m.key} : {}), body:JSON.stringify(body)});
+  const r = await fetch(endpoint(m.url), {method:'POST', signal, headers:Object.assign({'Content-Type':'application/json'}, m.key ? {Authorization:'Bearer ' + m.key} : {}), body:JSON.stringify(body)}).catch(e => { throw netErr(e); });
   if(!r.ok){ let t = ''; try{ t = await r.text(); }catch(e){}
     if(eff && (r.status === 400 || r.status === 422) && /reason|effort|think|unsupported|unrecogni|unknown|extra|invalid/i.test(t)){ NO_EFF.add(m.url + '|' + m.model); toast('Модель не принимает настройку размышления, пишу без неё'); return callModel(m, messages, onText, signal, opt); }
-    throw new Error('Ошибка ' + r.status + (t ? ': ' + t.slice(0, 400) : '')); }
+    const er = new Error('Ошибка ' + r.status + (t ? ': ' + t.slice(0, 400) : '')); er.net = NET_CODES.has(r.status); throw er; }
   const ct = (r.headers.get('content-type') || '').toLowerCase();
   if(!stream || !r.body || ct.includes('application/json')){
     const j = await r.json();
@@ -488,7 +526,7 @@ async function callModel(m, messages, onText, signal, opt){
   }
   const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = '', usage = null, finish = '';
   for(;;){
-    const {value, done} = await rd.read(); if(done) break;
+    const {value, done} = await rd.read().catch(e => { throw netErr(e); }); if(done) break;
     buf += dec.decode(value, {stream:true});
     let i;
     while((i = buf.indexOf('\n')) >= 0){
@@ -980,6 +1018,10 @@ async function generate(s){
   const m = modelOf(s); if(!m){ toast('Нет модели'); return; }
   s.msgs = s.msgs.filter(x => !x.err);
   const {messages, info, arcHits} = buildPrompt(s, {nudge:true});
+  /* Правила и память съедают лимит: предупреждаем один раз, пока доля не упадёт */
+  const share = (info.parts.rules + info.parts.mem) / D.settings.budget;
+  if(share > 0.6 && !s.memWarn){ s.memWarn = true; toast('Правила и память заняли ' + Math.round(share * 100) + '% лимита, на историю мало места. Подробности — в настройках под лимитом запроса.', 7000); }
+  else if(share < 0.5) s.memWarn = false;
   const lastUser = [...s.msgs].reverse().find(x => x.role === 'user');
   const g = {id:uid(), role:'gm', text:'', t:Date.now(), pending:true};
   twSkipAll();
@@ -995,8 +1037,20 @@ async function generate(s){
     return out;
   };
   const run = async mm => {
-    raw = '';
-    const r = await callModel(mm, forModel(mm), t => { raw = t; paintLive(g, visible(t)); }, ctrl.signal, {effort:s.effort || ''});
+    const msgs = forModel(mm), tries = clamp(parseInt(D.settings.netRetry) || 0, 0, 10);
+    let r;
+    for(let n = 0; ; n++){
+      raw = '';
+      try{ r = await callModel(mm, msgs, t => { raw = t; paintLive(g, visible(t)); }, ctrl.signal, {effort:s.effort || ''}); break; }
+      catch(e){
+        if(!e.net || n >= tries) throw e;
+        const wait = Math.min(2000 * Math.pow(2, n), 15000);      // 2, 4, 8, дальше по 15 секунд
+        raw = ''; paintLive(g, '');
+        toast('Сбой связи. Повтор ' + (n + 1) + ' из ' + tries + '…', wait + 1500);
+        await pause(wait, ctrl.signal);
+      }
+    }
+    calNote(mm, msgs, r.usage && r.usage.prompt_tokens);
     g.mid = mm.id;
     raw = r.text;
     s.last = {est:info.tok, prompt:r.usage && r.usage.prompt_tokens || null, out:r.usage && r.usage.completion_tokens || est(raw), info};
@@ -1351,11 +1405,19 @@ function tabModels(){
     ${PRESETS.map((p, i) => `<button class="btn" style="width:100%;text-align:left;margin-bottom:6px" data-d="mpreset" data-i="${i}">${esc(p.name)}</button>`).join('')}</details>
     <button class="btn big" data-d="madd">＋ Добавить вручную</button>`;
 }
+function partsHtml(){
+  const s = cur(), p = s && s.last && s.last.info && s.last.info.parts; if(!p) return '';
+  const b = D.settings.budget, share = (p.rules + p.mem) / b;
+  return `<p class="hint">Прошлый запрос этой игры: правила ≈ ${fmtK(p.rules)}, память ≈ ${fmtK(p.mem)}, история ≈ ${fmtK(p.hist)}.</p>` +
+    (share > 0.6 ? `<p class="hint" style="color:var(--err)">Правила и память заняли ${Math.round(share * 100)}% лимита, на историю мало места. Сократи канон, записи или закреплённые сообщения либо подними лимит.</p>` : '');
+}
 function tabSettings(){
   const st = D.settings;
   return `<div class="card">
     ${fld('Язык инструкций ведущему', sel('data-st="lang"', st.lang === 'en' ? 'en' : 'ru', [['ru','Русский'],['en','Английский (дешевле)']]), 'Ведущий в обоих случаях пишет по-русски.', 'Английский примерно на треть дешевле по токенам, и модели чуть точнее соблюдают правила, но изредка возможны английские слова и «переводные» обороты. Русский даёт самый естественный текст. Меняется в любой момент, история не теряется.')}
     ${fld('Лимит запроса, токенов', `<input type="number" inputmode="numeric" step="1000" min="8000" max="1000000" data-st="budget" value="${st.budget}">`, '40–60 тыс. — хороший баланс цены и памяти.', 'Сколько максимум уходит модели за ход: правила, записи, история. Когда история перерастает лимит, самые старые ходы срезаются пачкой до 70%, поэтому запрос не растёт каждый ход и провайдер кэширует его начало. Лимит не должен быть больше, чем вмещает сама модель.')}
+    ${partsHtml()}
+    ${fld('Автоповтор при сбое связи, раз', `<input type="number" inputmode="numeric" min="0" max="10" data-st="netRetry" value="${st.netRetry}">`, 'От 1 до 10. 0 — выключено.', 'Если сервер не ответил, оборвал ответ или временно перегружен, игра сама отправит ход ещё раз: через 2, 4, 8, а дальше через 15 секунд. Остановить можно кнопкой отправки. Если сервер успел начать ответ до обрыва, агрегатор может посчитать и эту попытку.')}
     </div>
     <details class="card"><summary>Случайные события</summary>
     ${fld('Шанс за ход, %', `<input type="number" inputmode="numeric" min="0" max="100" data-st="eventChance" value="${st.eventChance}">`, '0 — выключено, 5–10% — редко, 15–25% — насыщенно.', 'Скрипт выбирает масштаб (глобальное, местное, в компании, личное) и тон, даёт ведущему несколько направлений, не повторяется и учитывает твои пожелания и запреты из настроек игры.')}
@@ -1512,7 +1574,7 @@ inp.addEventListener('input', grow);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !busy && !matchMedia('(pointer:coarse)').matches){ e.preventDefault(); send(); } });
 $('#send').addEventListener('click', send);
 let tt = 0;
-function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => { el.style.display = 'none'; }, 2600); }
+function toast(t, ms){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => { el.style.display = 'none'; }, ms || 2600); }
 
 function start(){
   if(!cur() && D.order.length) D.cur = D.order[0];
