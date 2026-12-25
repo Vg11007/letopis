@@ -47,6 +47,8 @@ footer{border-top:1px solid var(--line);background:var(--panel);padding:8px 10px
 #inp{flex:1;resize:none;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-height:40vh;min-height:44px;font-size:16px}
 #send{width:46px;height:44px;border-radius:12px;border:0;background:var(--acc);color:var(--onacc);font-size:20px;cursor:pointer;flex:none}
 #send.stop{background:var(--err)}
+#send.cont{width:auto;padding:0 14px;font-size:15px}
+.msg.user.cont .bub{background:none;border:0;margin:0;padding:2px 10px;text-align:center;color:var(--acc2);font-size:13px}
 #ov{position:fixed;inset:0;background:#0009;display:none;z-index:5}
 #ov.on{display:block}
 #drawer{position:fixed;top:0;bottom:0;left:0;width:min(440px,100%);background:var(--panel);z-index:6;transform:translateX(-102%);transition:transform .2s;display:flex;flex-direction:column;border-right:1px solid var(--line)}
@@ -349,6 +351,9 @@ function nudgeText(s, turn){
   return text;
 }
 const CORE_TAIL = '[Веди сцену от поступка героя: покажи, к чему он привёл прямо сейчас. Одна линия на ответ. Новые люди, вести и происшествия — только если у них есть причина в сцене или есть подсказка о событии. Крючок в конце не обязателен.]';
+/* Кнопка «Продолжить»: игрок ничего не написал, сцена идёт дальше сама */
+const CONT_TEXT = '(Продолжай сцену.)';
+const CONT_TAIL = '[Игрок просит продолжить текущую сцену. Герой сейчас не делает и не говорит ничего нового: не придумывай за него поступков, слов и решений, и если к нему обратились, не отвечай за него. Продолжай с того места, где остановился прошлый ответ, не пересказывая его: пусть идёт то, что уже началось, и действуют те, кто уже в сцене. Одна линия на ответ. Новые люди, вести и происшествия — только если у них есть причина в сцене или есть подсказка о событии. Остановись там, где дальше нужен выбор героя.]';
 const PLAN_TAIL = '[Сначала обдумай ход. Самой первой строкой ответа напиши служебную строку, одним абзацем, коротко (не больше 70 слов, обычно меньше): [[замысел: что именно сделал герой и какого это масштаба; к чему это ведёт прямо сейчас; кого это задело, чего этот человек теперь хочет и почему; какая одна линия будет в ответе; что сюда добавлять не нужно]]. Игрок её не видит. После неё пустая строка и сам ответ, написанный по этому замыслу.]';
 /* ---------- Поправка подсчёта токенов ----------
    Скрипт считает токены на глаз, а агрегатор присылает точное число. Для каждой модели помним 5 последних отношений «точно / на глаз»
@@ -412,7 +417,7 @@ function buildPrompt(s, opt){
   const lenTail = (() => {
     const cap = {short:5, mid:8, long:12}[s.len || 'mid'];
     const lu0 = H[H.length - 1], u = lu0 && lu0.role === 'user' ? lu0.text.trim() : '';
-    if(!u || /^\(\(/.test(u)) return cap ? '[Предел ответа — ' + cap + ' абзацев, это потолок, а не цель.]' : '';
+    if(!u || lu0.cont || /^\(\(/.test(u)) return cap ? '[Предел ответа — ' + cap + ' абзацев, это потолок, а не цель.]' : '';
     const big = u.length > 350 || /осматрива|огляд|вхож|захож|вход|прибыва|приезжа|прихож|напада|атаку|сраж|бро[сш]аюсь|кида[юе]сь|рассказыва|расскажи|опиши|подробн/i.test(u);
     const small = !big && u.length <= 80;
     const how = big ? 'Ход крупный: сцену можно развернуть подробнее.' : small ? 'Ход простой: обычно хватает 1–3 абзацев.' : 'Длину выбери по тому, что изменилось в сцене; чаще всего это заметно меньше предела.';
@@ -421,7 +426,7 @@ function buildPrompt(s, opt){
   if(lenTail) msgs[msgs.length - 1].content += '\n\n' + lenTail;
   /* Главное — рядом с ходом игрока: здесь модель слушается лучше всего. Вопросы вне игры не обдумываем */
   const lu = H[H.length - 1];
-  if(opt && opt.nudge && lu && lu.role === 'user' && !/^\s*\(\(/.test(lu.text)) msgs[msgs.length - 1].content += '\n\n' + CORE_TAIL + (s.plan === 'off' ? '' : '\n\n' + PLAN_TAIL);
+  if(opt && opt.nudge && lu && lu.role === 'user' && !/^\s*\(\(/.test(lu.text)) msgs[msgs.length - 1].content += '\n\n' + (lu.cont ? CONT_TAIL : CORE_TAIL) + (s.plan === 'off' ? '' : '\n\n' + (lu.cont ? PLAN_TAIL.replace('что именно сделал герой и какого это масштаба', 'на чём остановилась сцена и кто чем занят') : PLAN_TAIL));
   const rp = st.antiRep === false ? [] : repeats(s);
   const qe = qEnds(s);
   if(qe) msgs[msgs.length - 1].content = '[Последние ответы подряд кончались вопросом персонажа к герою. В этом ответе не задавай вопрос ради передачи хода: закончи действием, событием, звуком или репликой без вопроса. Вопрос оставь, только если сцена прямо его требует, и тогда конкретный, по делу.]\n\n' + msgs[msgs.length - 1].content;
@@ -975,13 +980,13 @@ function addSpeech(s, t, turn){
 const TAGLBL = {мир:'мир', герой:'герой', персонаж:'персонаж', предмет:'предмет'};
 
 /* ---------- Игровой цикл ---------- */
-let busy = false, ctrl = null;
+let busy = false, ctrl = null, doneAt = 0;
 const turnNo = (s, m) => s.msgs.filter(x => x.role === 'user' && x.t <= m.t).length;
 async function send(){
   const s = cur(), inp = $('#inp'), text = inp.value.trim();
   if(busy){ if(ctrl) ctrl.abort(); return; }
   if(!s){ newSession(); return; }
-  if(!text) return;
+  if(!text){ await goOn(s); return; }
   const gm = text.match(/^гм\s*[:：]\s*([\s\S]+)$/i);
   inp.value = ''; grow();
   if(gm){
@@ -994,6 +999,17 @@ async function send(){
   s.msgs.push({id:uid(), role:'user', text, t:Date.now()});
   touchReg(s, text, s.msgs.filter(m => m.role === 'user').length);
   if(s.name === 'Новая игра') s.name = text.replace(/\s+/g, ' ').slice(0, 40) + (text.length > 40 ? '…' : '');
+  ui.sel = null;
+  await generate(s);
+}
+/* Продолжить сцену без хода игрока. Если ответа на последний ход ещё нет (сбой, удалён), просто просим его снова */
+const lastTurn = s => s ? [...s.msgs].reverse().find(x => (x.role === 'gm' || x.role === 'user') && !x.err && !x.pending && !x.greet) : null;
+const canGoOn = s => !!lastTurn(s);
+async function goOn(s){
+  const l = lastTurn(s);
+  if(!l || Date.now() - doneAt < 700) return;          // нажатие «Стоп» в миг окончания ответа не должно запускать новый запрос
+  if(!modelOf(s)){ toast('Сначала добавь модель: ☰ → Модели'); openDrawer('models'); return; }
+  if(l.role === 'gm') s.msgs.push({id:uid(), role:'user', text:CONT_TEXT, cont:true, t:Date.now()});
   ui.sel = null;
   await generate(s);
 }
@@ -1072,7 +1088,7 @@ async function generate(s){
     catch(e){ if(e.name !== 'AbortError') failErr = 'Запасная модель: ' + String(e.message || e); }
   }
   if(failErr){ g.err = true; g.role = 'err'; g.text = failErr; }
-  g.pending = false; busy = false; ctrl = null;
+  g.pending = false; busy = false; ctrl = null; doneAt = Date.now();
   if(!g.err){
     const tn = turnNo(s, g), mem = [], snap = memSnap(s);
     const MARK = {add:'', upd:'↻ ', dup:null};
@@ -1127,11 +1143,11 @@ function fmt(t){
 }
 const THINKING = '<span class="muted">Обдумывает…</span>';
 function msgHtml(s, m, i, last){
-  const cls = 'msg ' + m.role + (m.pin ? ' pin' : '');
+  const cls = 'msg ' + m.role + (m.pin ? ' pin' : '') + (m.cont ? ' cont' : '');
   if(ui.edit === m.id) return `<div class="${cls}" data-id="${m.id}"><textarea class="editbox" id="editbox">${esc(m.text)}</textarea><div class="acts"><button data-a="saveEdit">Сохранить</button><button data-a="cancelEdit">Отмена</button></div></div>`;
   const typing = m.role === 'gm' && twTyping(m);
   const shownT = m.role === 'gm' ? (typing ? twText(m) : m.text) : '';
-  const body = m.role === 'gm' ? (m.pending && !shownT ? THINKING : fmt(shownT)) : esc(m.text);
+  const body = m.role === 'gm' ? (m.pending && !shownT ? THINKING : fmt(shownT)) : m.cont ? 'сцена продолжается' : esc(m.text);
   let h = `<div class="${cls}" data-id="${m.id}"><div class="bub${m.pending || typing ? ' cursor' : ''}">${body}</div>`;
   if(typing) return h + '</div>';
   if(m.fbBy) h += `<div class="mem" style="color:var(--acc2)">↪ написала запасная модель ${esc(m.fbBy)} (${esc(m.fbFrom)}: ${esc(m.fbWhy)})</div>`;
@@ -1173,7 +1189,7 @@ function render(toEnd){
     chat.innerHTML = (from > 0 ? `<button class="morebtn" data-a="more">Показать ранее (${from})</button>` : '') + s.msgs.slice(from).map((x, i) => msgHtml(s, x, i)).join('') +
       (s.sqOffer && !busy ? `<div class="offer"><p>${({world:'Канон мира разросся', hero:'Канон героя разросся', notes:'Записи разрослись'})[s.sqOffer]}: ≈ ${fmtK(memTok(s, s.sqOffer))} токенов вместе с архивом. Сжать моделью? Это один запрос, прежний вариант можно вернуть.</p><div class="row"><button class="btn acc" data-a="sqYes">Сжать</button><button class="btn" data-a="sqNo">Не сейчас</button></div></div>` : '');
   }
-  const b = $('#send'); b.classList.toggle('stop', busy); b.textContent = busy ? '■' : '➤'; b.setAttribute('aria-label', busy ? 'Остановить' : 'Отправить');
+  sendBtn();
   if(toEnd || atEnd) chat.scrollTop = chat.scrollHeight; else chat.scrollTop = top;
   const eb = $('#editbox'); if(eb){ eb.focus(); }
 }
@@ -1227,19 +1243,19 @@ $('#chat').addEventListener('click', async e => {
     if(act === 'regen'){ if(busy) return; memRestore(s, m.memBak); s.msgs = s.msgs.filter(x => x !== m); ui.sel = null; await generate(s); return; }
     if(act === 'edit'){ ui.edit = m.id; render(); return; }
     if(act === 'toWorld' || act === 'toHero'){ addCanon(s, act === 'toWorld' ? 'world' : 'hero', m.text.replace(/\[\[[\s\S]*?\]\]/g, '').trim(), turnNo(s, m)); ui.sel = null; saveS(s); render(); toast(act === 'toWorld' ? 'Добавлено в канон мира дословно' : 'Добавлено в канон героя дословно'); return; }
-    if(act === 'saveEdit'){ m.text = $('#editbox').value.trim() || m.text; m.c = null; m._k = null; ui.edit = null; ui.sel = null; saveS(s); render(); return; }
+    if(act === 'saveEdit'){ const old = m.text; m.text = $('#editbox').value.trim() || m.text; if(m.text !== old) m.cont = false; m.c = null; m._k = null; ui.edit = null; ui.sel = null; saveS(s); render(); return; }
     if(act === 'cancelEdit'){ ui.edit = null; render(); return; }
     if(act === 'pin'){ m.pin = !m.pin; saveS(s); render(); toast(m.pin ? 'Закреплено: всегда будет в памяти ведущего' : 'Откреплено'); return; }
     if(act === 'copy'){ toast(await copyText(m.text) ? 'Скопировано' : 'Не удалось скопировать: выдели текст пальцем и скопируй вручную'); return; }
     if(act === 'del'){ if(m.role !== 'sys' && !confirm('Удалить это сообщение?')) return; s.msgs = s.msgs.filter(x => x !== m); ui.sel = null; saveS(s); render(); return; }
     if(act === 'undo'){
       if(busy) return;
-      let i = s.msgs.length - 1;
+      let i = s.msgs.length - 1, cont = false;
       while(i >= 0 && (s.msgs[i].local || s.msgs[i].role === 'err')) i--;
       if(i >= 0 && s.msgs[i].role === 'gm' && !s.msgs[i].greet){ memRestore(s, s.msgs[i].memBak); i--; }
       while(i >= 0 && s.msgs[i].local) i--;
-      if(i >= 0 && s.msgs[i].role === 'user'){ $('#inp').value = s.msgs[i].text; grow(); s.msgs = s.msgs.slice(0, i); }
-      ui.sel = null; saveS(s); render(); toast('Ход откатан, текст вернулся в поле ввода'); return;
+      if(i >= 0 && s.msgs[i].role === 'user'){ cont = !!s.msgs[i].cont; if(!cont){ $('#inp').value = s.msgs[i].text; grow(); } s.msgs = s.msgs.slice(0, i); }
+      ui.sel = null; saveS(s); render(); toast(cont ? 'Продолжение откатано' : 'Ход откатан, текст вернулся в поле ввода'); return;
     }
     return;
   }
@@ -1569,9 +1585,16 @@ async function importFile(f){
 
 /* ---------- Ввод ---------- */
 const inp = $('#inp');
-function grow(){ inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, innerHeight * 0.4) + 'px'; }
+/* Одна кнопка, три вида: идёт ответ — стоп, поле пустое — продолжить, есть текст — отправить */
+function sendBtn(){
+  const b = $('#send'), go = !busy && !inp.value.trim() && canGoOn(cur());
+  b.classList.toggle('stop', busy); b.classList.toggle('cont', go);
+  const l = busy ? '■' : go ? 'Продолжить' : '➤'; if(b.textContent !== l) b.textContent = l;
+  b.setAttribute('aria-label', busy ? 'Остановить' : go ? 'Продолжить сцену' : 'Отправить');
+}
+function grow(){ sendBtn(); inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, innerHeight * 0.4) + 'px'; }
 inp.addEventListener('input', grow);
-inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !busy && !matchMedia('(pointer:coarse)').matches){ e.preventDefault(); send(); } });
+inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !busy && !matchMedia('(pointer:coarse)').matches){ e.preventDefault(); if(inp.value.trim() || !cur()) send(); } });
 $('#send').addEventListener('click', send);
 let tt = 0;
 function toast(t, ms){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(tt); tt = setTimeout(() => { el.style.display = 'none'; }, ms || 2600); }
