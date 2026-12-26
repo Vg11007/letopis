@@ -566,7 +566,19 @@ function cutPlan(raw){
   }
   return raw.replace(/\[\[\s*замысел\s*[:：][^\]]*\]\]/gi, '');
 }
-function visible(raw){ return cutPlan(raw).replace(TAG, '').replace(STAG, '').replace(/\[\[[^\]]*$/, '').replace(/\n{3,}/g, '\n\n').trim(); }
+/* Модели порой пишут служебные строки по-своему: «заменить персонаж: было -> стало». Приводим к обычному виду, чтобы изменение не пропало */
+const ARROW = /\s*(?:→|->|=>|⇒)\s*/;
+function fixTags(raw){
+  return raw.replace(/\[\[\s*заменить\s+(персонаж|предмет|настрой|речь)[а-яё]*\s*[:：]\s*([\s\S]*?)\]\]/gi, (a, k, body) => {
+    const p = body.trim().split(ARROW), was = p[0], neu = p.slice(1).join(' ').trim(); if(!neu) return '[[' + k.toLowerCase() + ': \u0001' + was + ']]';
+    const m = was.match(/^(.{1,60}?)\s*(?:[—–:]|\s-\s)/), name = (m ? m[1] : was.slice(0, 60)).trim();
+    return '[[' + k.toLowerCase() + ': \u0001' + (neu.toLowerCase().startsWith(name.toLowerCase()) ? neu : name + ' — ' + neu) + ']]';
+  });
+}
+const SREP = /\[\[\s*заменить\s+тайн[ауы]\s*№?\s*(\d+)\s*[:：]\s*([\s\S]*?)\]\]/gi;
+/* Что не удалось понять, игроку всё равно не показываем */
+const noTags = t => t.includes('[[') ? t.replace(/\[\[[\s\S]*?\]\]/g, '').replace(/\n{3,}/g, '\n\n').trim() : t;
+function visible(raw){ return noTags(cutPlan(raw).replace(TAG, '').replace(STAG, '')).replace(/\[\[[^\]]*$/, '').replace(/\n{3,}/g, '\n\n').trim(); }
 const SECS = {
   world:['Основа','География','Силы и общества','Законы и сила','История','Обычаи и речь'],
   hero:['Основа','Сила и умения','Имущество','Связи и положение','Прошлое']
@@ -941,7 +953,7 @@ function secText(s){
 /* ---------- Заметки «ГМ:» ---------- */
 const gmNotes = s => allLines(s, 'notes').filter(x => STAR(x.l)).map(x => Object.assign(x, {t:bare(x.l).replace(/^★\s*/, '')}));
 
-function addReg(s, kind, t, turn){
+function addReg(s, kind, t, turn, force){
   const m = String(t).match(/^\s*(.+?)\s*(?:[—–]|\s-\s|:)\s*([\s\S]*)$/);
   const name = (m ? m[1] : t).trim().slice(0, 60);
   let desc = (m ? m[2] : '').trim(), speech = '';
@@ -950,7 +962,7 @@ function addReg(s, kind, t, turn){
   desc = desc.slice(0, 300);
   if(!name) return;
   const r = findReg(s, kind, name);
-  if(r){ if(desc.length > r.desc.length) r.desc = desc; if(speech) r.speech = speech; r.last = turn; }
+  if(r){ if(desc && (force || desc.length > r.desc.length)) r.desc = desc; if(speech) r.speech = speech; r.last = turn; }
   else s.reg.push({id:uid(), kind, name, desc, speech, last:turn, nudged:0});
 }
 function findReg(s, kind, name){
@@ -987,7 +999,8 @@ async function send(){
   if(busy){ if(ctrl) ctrl.abort(); return; }
   if(!s){ newSession(); return; }
   if(!text){ await goOn(s); return; }
-  const gm = text.match(/^гм\s*[:：]\s*([\s\S]+)$/i);
+  /* «ГМ:», «Гм;», «ГМ не упоминай…». Обычное хмыканье («Гм, занятно», «Гм… ладно») остаётся речью героя */
+  const gm = text.match(/^(?:[гГ][мМ]|gm)\s*[:：;；]\s*([\s\S]+)$/i) || text.match(/^ГМ(?:\s*[,—–-]\s*|\s+)([\s\S]+)$/);
   inp.value = ''; grow();
   if(gm){
     const isSec = /^(тайна|секрет)\s*[:：]/i.test(gm[1].trim());
@@ -1091,9 +1104,9 @@ async function generate(s){
   g.pending = false; busy = false; ctrl = null; doneAt = Date.now();
   if(!g.err){
     const tn = turnNo(s, g), mem = [], snap = memSnap(s);
-    const MARK = {add:'', upd:'↻ ', dup:null};
+    const MARK = {add:'', upd:'↻ ', dup:null}; raw = fixTags(raw);
     if(D.settings.tags) raw.replace(TAG, (a, k, sub, f) => {
-      f = f.trim(); if(!f) return ''; k = k.toLowerCase();
+      const force = f.includes('\u0001'); f = f.replace('\u0001', '').trim(); if(!f) return ''; k = k.toLowerCase();
       const sk = sub ? KIND_OF(sub.toLowerCase()) : null;
       if(k.startsWith('памят') || k === 'мир' || k === 'герой'){
         const kind = KIND_OF(k), r = addFact(s, kind, f, tn);
@@ -1103,9 +1116,10 @@ async function generate(s){
       else if(k === 'убрать'){ const r = removeFact(s, sk, f); if(r) mem.push('✕ ' + KIND_RU[r.kind] + ': ' + r.text); }
       else if(k === 'речь'){ if(addSpeech(s, f, tn)) mem.push('речь: ' + f); }
       else if(k === 'настрой'){ if(addMood(s, f, tn)) mem.push('настрой: ' + f); }
-      else { addReg(s, k === 'предмет' ? 'i' : 'p', f, tn); mem.push(k + ': ' + f); }
+      else { addReg(s, k === 'предмет' ? 'i' : 'p', f, tn, force); mem.push(k + ': ' + f); }
       return '';
     });
+    if(D.settings.tags) raw.replace(SREP, (a, n, f) => { const x = findSecret(s, n), neu = secClean(f.split(ARROW).pop()); if(x && neu){ x.text = neu; mem.push('↻ тайна: ' + neu); } return ''; });
     if(D.settings.tags) raw.replace(STAG, (a, k, n, f) => { const r = secretTag(s, k, n, f, tn); if(r) mem.push(r); return ''; });
     g.text = visible(raw);
     touchReg(s, g.text, tn);
@@ -1146,7 +1160,7 @@ function msgHtml(s, m, i, last){
   const cls = 'msg ' + m.role + (m.pin ? ' pin' : '') + (m.cont ? ' cont' : '');
   if(ui.edit === m.id) return `<div class="${cls}" data-id="${m.id}"><textarea class="editbox" id="editbox">${esc(m.text)}</textarea><div class="acts"><button data-a="saveEdit">Сохранить</button><button data-a="cancelEdit">Отмена</button></div></div>`;
   const typing = m.role === 'gm' && twTyping(m);
-  const shownT = m.role === 'gm' ? (typing ? twText(m) : m.text) : '';
+  const shownT = m.role === 'gm' ? (typing ? twText(m) : noTags(m.text)) : '';
   const body = m.role === 'gm' ? (m.pending && !shownT ? THINKING : fmt(shownT)) : m.cont ? 'сцена продолжается' : esc(m.text);
   let h = `<div class="${cls}" data-id="${m.id}"><div class="bub${m.pending || typing ? ' cursor' : ''}">${body}</div>`;
   if(typing) return h + '</div>';
@@ -1199,7 +1213,7 @@ function render(toEnd){
    и ничего не дёргается — ни во время печати, ни когда ответ дописан. Если сам прокрутил экран, он больше не двигается. */
 let tw = null, twRaf = 0;
 function twStart(g){ tw = {id:g.id, shown:0, t:0, follow:true}; }
-function twText(m){ const full = m.pending ? visible(m.text) : m.text; return tw && tw.id === m.id ? full.slice(0, Math.floor(tw.shown)) : full; }
+function twText(m){ const full = m.pending ? visible(m.text) : m.role === 'gm' ? noTags(m.text) : m.text; return tw && tw.id === m.id ? full.slice(0, Math.floor(tw.shown)) : full; }
 const twTyping = m => !!(tw && tw.id === m.id && (m.pending || tw.shown < m.text.length));
 function twFollow(el){
   const chat = $('#chat'); if(!tw || !tw.follow || !el) return;
