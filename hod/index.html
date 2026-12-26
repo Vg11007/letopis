@@ -218,7 +218,7 @@ function fixGame(g){
   const d = newGame(); for(const k in d) if(g[k] == null) g[k] = d[k];
   g.opt = Object.assign({}, d.opt, g.opt); g.src = Object.assign({}, d.src, g.src); g.stat = Object.assign({}, d.stat, g.stat);
   const w = newWorld(); for(const k in w) if(g.w[k] == null) g.w[k] = w[k]; g.w.hero = Object.assign({}, w.hero, g.w.hero);
-  const old = g.w.people.some(p => p.mem == null); for(const p of g.w.people) fixPerson(p); if(old) upgrade(g); tidyPeople(g); tidySecrets(g.w); tidyQueue(g.w, g.turns.length);
+  const old = g.w.people.some(p => p.mem == null); for(const p of g.w.people) fixPerson(p); if(old) upgrade(g); tidyPeople(g); tidySecrets(g.w); for(const t of g.turns) if(t.kind === 'ooc' && !t.sx){ t.sx = 1; for(const m of String(t.raw || '').matchAll(/^тайна закрыта:\s*(.+)$/gim)) dropSecret(g.w, m[1], 2, true); } tidyQueue(g.w, g.turns.length);
   return g;
 }
 
@@ -240,7 +240,9 @@ const whoKnows = (w, t) => { t = one(t); if(!t || /^(никто|никому|н�
 const sameSecret = (a, b) => { const A = stemSet(a), B = stemSet(b); return sameFact(a, b) || Math.min(A.size, B.size) >= 3 && Math.max(inside(A, B), inside(B, A)) >= .99; };
 function tidySecrets(w){ const out = []; for(const s of w.secrets){ const o = out.find(x => !x.open === !s.open && sameSecret(x.x, s.x)); if(!o){ out.push(s); continue; } o.who = [...new Set(o.who.concat(s.who))]; o.clues.push(...s.clues); o.hero = o.hero || s.hero; o.mine = o.mine || s.mine; } w.secrets = out; }
 /* «тайна закрыта»: в мире всё уже не так. Своими тайнами распоряжается только игрок */
-function dropSecret(w, x, need = 2){ const X = stemSet(x); let best = null, bs = .5; for(const s of w.secrets){ if(s.open || s.hero || s.mine) continue; const S = stemSet(s.x), v = Math.max(inside(X, S), inside(S, X)); if(overlap(X, S) >= need && v >= bs && (v > bs || !best)){ bs = v; best = s; } } if(best) w.secrets = w.secrets.filter(s => s !== best); return best; }
+function dropSecret(w, x, need = 2, ask = false){ const X = stemSet(x); let best = null, bs = .5; for(const s of w.secrets){ if(s.open || s.hero || s.mine) continue; const S = stemSet(s.x), v = Math.max(inside(X, S), inside(S, X)); if(overlap(X, S) >= need && v >= bs && (v > bs || !best)){ bs = v; best = s; } } if(!best && ask){ /* Закрыть просит сам игрок, а ведущий назвал тайну своими словами: хватит общего предмета, если такая тайна одна */
+    const names = new Set(w.people.map(p => p.name).concat(w.hero.name).flatMap(nameStems)), c = w.secrets.filter(s => !s.open && !s.hero && !s.mine && [...stemSet(s.x)].some(v => v.length >= 4 && !names.has(v) && [...X].some(y => y.length >= 4 && !names.has(y) && y.slice(0, 4) === v.slice(0, 4)))); if(c.length === 1) best = c[0]; }
+  if(best) w.secrets = w.secrets.filter(s => s !== best); return best; }
 /* Если герой скрывает, кто он, это всегда первая тайна мира — даже когда модель забыла её записать */
 function heroSecret(g){
   const w = g.w, src = one(g.src.hero); if(w.secrets.some(s => s.hero) || !/не зна[юе]т|скрыва|тайн|под видом|неузнан|притворя|инкогнито|выда[её]т себя|не догадыва/i.test(src)) return;
@@ -459,7 +461,7 @@ function applyEnd(g, lines, scene, tn, ooc){
       const f = fields(v), x = f.head; if(!x) continue; const who = f.get('знают', 'знает'), was = w.secrets.find(s => sameSecret(s.x, x)); if(was){ if(!was.open) for(const n of COND.test(who) ? [] : whoKnows(w, who)) if(!was.who.includes(n)){ was.who.push(n); say(n + ' знает тайну: ' + low(was.x)); } continue; }
       w.secrets.push(setWho(w, {id:uid(), x, clues:[], tn}, who)); say('Тайна: ' + x, true);
     }
-    else if(k === 'тайна закрыта'){ const s = dropSecret(w, v); if(s) say('Больше не тайна: ' + low(s.x), true); else warn.push('нет такой тайны: ' + v); }
+    else if(k === 'тайна закрыта'){ const s = dropSecret(w, v, 2, ooc); if(s) say('Больше не тайна: ' + low(s.x), true); else warn.push('нет такой тайны: ' + v); }
     else if(k === 'улика'){
       const [n, x] = headTail(v), p = person(n); if(!p || !x) continue; const X = stemSet(x), hit = y => overlap(X, stemSet(y.x)), L = w.secrets.filter(y => !y.open && !y.who.includes(p.name)), best = L.slice().sort((a, b) => hit(b) - hit(a))[0], s = best && hit(best) >= 2 ? best : L.find(y => y.hero); if(!s){ pushFact(p.knows, x, tn, 24); say(p.name + ' замечает: ' + low(x)); continue; }
       if(s && !s.clues.some(c => c.who === p.name && sameFact(c.x, x))){ s.clues.push({who:p.name, x, tn}); if(s.clues.length > 24) s.clues.shift(); say(p.name + ' замечает: ' + low(x)); }
@@ -718,7 +720,7 @@ const pastAnswer = (g, t) => '[[СЦЕНА]]\n' + t.text + (t.sum ? '\n[[ИТО�
 function sysTurn(g, fromTn){
   return [P_RULES, P_LEN[g.opt.len] || P_LEN.scene, P_SOFT[g.opt.soft ? 'yes' : 'no'], '', P_FORMAT, '', bible(g), '', chronicle(g, fromTn)].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-function nowText(g, query, ripeQ){
+function nowText(g, query, ripeQ, ooc){
   const w = g.w, here = w.people.filter(p => w.here.includes(p.id)), qset = new Set(wordsOf(query).map(stem)), rest = w.people.filter(p => !w.here.includes(p.id));
   /* Ведущий видит подробно то, что касается этой сцены. Всё сразу он бы свёл в неё же, и мир стал бы тесным */
   const spot = stemSet(w.place + ' ' + query.split('\n')[0]), hits = t => overlap(stemSet(t), spot), named = rest.filter(p => mentions(qset, p.name)).slice(0, 4), local = rest.filter(p => !named.includes(p) && !p.dead && p.place && inside(stemSet(p.place), stemSet(w.place)) >= .5).slice(0, 8), far = rest.filter(p => !named.includes(p) && !local.includes(p)).sort((a, b) => b.seen - a.seen).slice(0, 24), about = new Set(here.concat(named, local).flatMap(p => nameStems(p.name))), touch = t => [...stemSet(t)].some(x => about.has(x)) || hits(t) >= 2;
@@ -731,7 +733,7 @@ function nowText(g, query, ripeQ){
   if(far.length) t += '\n\nДАЛЕКО ОТСЮДА (без своей причины здесь не появятся, новым людям эти имена не давай): ' + far.map(p => p.name + (p.dead ? ' (мёртв)' : '')).join(', ');
   const ln = w.lines.filter(l => !l.closed && touch(l.name + ' ' + l.x)); if(ln.length) t += '\n\nЛИНИИ, КОТОРЫЕ ИДУТ ЗДЕСЬ\n' + ln.map(l => '- ' + dot(l.name + (l.x ? ': ' + l.x : '')) + (l.next ? ' Если не вмешаться: ' + dot(l.next.replace(/^(без вмешательства|если не вмешаться)[,:]?\s*/i, '')) : '')).join('\n');
   const fc = w.facts.slice(0, -6).filter(f => touch(f.x)).slice(-8).concat(w.facts.slice(-6)); if(fc.length) t += '\n\nЕЩЁ О МИРЕ\n' + fc.map(f => '- ' + f.x).join('\n');
-  const sc = w.secrets.filter(s => !s.open && (s.hero || s.mine || touch(s.x + ' ' + s.who.join(' ')))); if(sc.length) t += '\n\nТАЙНЫ (знаешь ты и те, кто указан; остальные люди — нет)\n' + sc.map(s => '- ' + s.x + ' | знают: ' + whoText(s) + s.clues.filter(c => here.some(p => p.name === c.who)).slice(-5).map(c => '\n  улика, ' + c.who + ': ' + c.x).join('')).join('\n');
+  const sc = w.secrets.filter(s => !s.open && (ooc || s.hero || s.mine || touch(s.x + ' ' + s.who.join(' ')))); if(sc.length) t += '\n\nТАЙНЫ (знаешь ты и те, кто указан; остальные люди — нет)\n' + sc.map(s => '- ' + s.x + ' | знают: ' + whoText(s) + s.clues.filter(c => here.some(p => p.name === c.who)).slice(-5).map(c => '\n  улика, ' + c.who + ': ' + c.x).join('')).join('\n');
   if(ripeQ) t += '\n\nСОЗРЕЛО (№' + ripeQ.n + ')\n' + cap(ripeQ.x) + '\nЕсли вплетёшь это в сцену, напиши в ИТОГЕ «случилось: ' + ripeQ.n + '».';
   return t;
 }
@@ -752,7 +754,7 @@ function buildTurn(g, u, kind, modelId, leap){
   const msgs = []; for(const t of win){ msgs.push({role:'user', content:t.kind === 'start' ? '(начало игры)' : t.kind === 'pass' ? '(герой ничего не предпринимает, время идёт)' : t.kind === 'leap' ? '(прошло ' + durRu(t.leap) + ')' + (t.u ? ' ' + t.u : '') : t.u}); msgs.push({role:'assistant', content:t.kind === 'ooc' ? t.text : pastAnswer(g, t)}); }
   const query = u + '\n' + (prev ? prev.text.slice(-900) : ''), jumped = prev && prev.t1 - prev.t0 >= 180, notes = [];
   const rq = kind === 'ooc' || kind === 'start' || kind === 'leap' ? null : ripe(w, n, jumped);
-  let c = nowText(g, query, rq);
+  let c = nowText(g, query, rq, kind === 'ooc');
   const an = anchorsHit(g, query, new Set(old.map(t => t.id))), skip = new Set(an.map(a => a.turn)); an.forEach(a => { a.last = n; });
   const rc = recall(g, old.filter(t => !skip.has(t.id)), u, 700);
   if(an.length || rc.length){ c += '\n\nВСПОМНИЛОСЬ ПО ТЕМЕ (из старых сцен, это уже было)'; for(const a of an){ const t = g.turns.find(x => x.id === a.turn); if(t) c += '\n- ' + dayRu(t.t0) + ', дословно: ' + one(t.text).slice(0, 2600); } for(const r of rc) c += '\n- ' + dayRu(r.t.t0) + ': ' + (r.t.kind === '' && r.t.u ? '(герой: ' + one(r.t.u).slice(0, 160) + ') ' : '') + r.ex; }
@@ -769,7 +771,7 @@ function buildTurn(g, u, kind, modelId, leap){
   if(kind === 'start') c += '\n\n[Открой первую сцену. Начало: ' + (w.start || 'выбери живой момент, а не пробуждение') + '. Покажи место, героя в нём и жизнь, которая уже идёт вокруг. Не объясняй мир справкой и не выводи на сцену всех сразу.]\n\n' + tail(g);
   else if(kind === 'pass') c += '\n\n[Герой ничего не предпринимает: ждёт, слушает, наблюдает. Веди сцену сам: пусть действуют люди и идёт время.]\n\n' + tail(g);
   else if(kind === 'leap') c += '\n\n[Прошло ' + durRu(leap || 0) + '. ' + (u ? 'Как герой провёл это время, сказал игрок: ' + u + '. ' : '') + 'Состояние выше — уже после этого срока: люди и места изменились, это главное. Открой сцену, в которой герой снова среди людей или там, где он был. Покажи перемены через то, что он видит и слышит, не перечисляй их списком и не объясняй всё сразу. В строке «время» напиши только длительность самой сцены. Если состояние, вид или вещи героя за этот срок изменились, запиши.]\n\n' + tail(g);
-  else if(kind === 'ooc') c += '\n\n[Игрок обращается к тебе как к ведущему, вне сцены. Ответь коротко и по делу, сцену не продолжай, служебных частей [[ХОД]] и [[СЦЕНА]] не пиши. Скрытого не выдавай, если он прямо не просит. Если он поправляет факты, в конце добавь [[ИТОГ]] со строками «исправить: было → стало» или «факт: …»; если поправка отменяет тайну, ещё «тайна закрыта: суть».]\n\n' + u;
+  else if(kind === 'ooc') c += '\n\n[Игрок обращается к тебе как к ведущему, вне сцены. Ответь коротко и по делу, сцену не продолжай, служебных частей [[ХОД]] и [[СЦЕНА]] не пиши. Скрытого не выдавай, если он прямо не просит. Если он поправляет факты, в конце добавь [[ИТОГ]] со строками «исправить: было → стало» или «факт: …»; если поправка отменяет тайну, ещё «тайна закрыта: …», суть перепиши из блока ТАЙНЫ.]\n\n' + u;
   else c += '\n\n[ХОД ИГРОКА]\n' + u + '\n\n' + tail(g);
   msgs.push({role:'user', content:c});
   return {sys:sysTurn(g, fromTn), msgs, info:{win:win.length, old:old.length, recall:rc.length, anchors:an.length, ripe:rq ? rq.n : 0, tok:0}};
@@ -993,7 +995,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.1';
+const VERSION = '2.2';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, fb:null, last:null, recent:[]};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
