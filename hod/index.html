@@ -572,8 +572,8 @@ function newWorld(){
 }
 function newGame(){
   return {id:uid(), v:2, name:'Новая игра', created:Date.now(), updated:Date.now(), model:null, wide:0, winFrom:0,
-    src:{world:'', hero:'', wish:'', ban:''}, opt:{len:'scene', soft:false, step:6, win:5, effort:'low'},
-    w:newWorld(), turns:[], snaps:[], alts:null, stat:{req:0, tin:0, tout:0, cached:0}, errs:[]};
+    src:{world:'', hero:'', wish:'', ban:''}, opt:{len:'scene', soft:false, step:6, win:5, effort:'low', bg:null},
+    w:newWorld(), turns:[], snaps:[], arc:[], alts:null, stat:{req:0, tin:0, tout:0, cached:0}, errs:[]};
 }
 function fixGame(g){
   if(g.v === 1 && g.opt){ if(+g.opt.win === 12) g.opt.win = 5; if(!g.opt.effort) g.opt.effort = 'low'; g.v = 2; }
@@ -581,9 +581,18 @@ function fixGame(g){
   g.opt = Object.assign({}, d.opt, g.opt); g.src = Object.assign({}, d.src, g.src); g.stat = Object.assign({}, d.stat, g.stat);
   if(g.alts && !(Array.isArray(g.alts.list) && g.alts.snap && g.alts.n === g.turns.length - 1)) g.alts = null;
   const w = newWorld(); for(const k in w) if(g.w[k] == null) g.w[k] = w[k]; g.w.hero = Object.assign({}, w.hero, g.w.hero);
-  const old = g.w.people.some(p => p.mem == null); for(const p of g.w.people) fixPerson(p); if(old) upgrade(g); tidyPeople(g); tidySecrets(g.w); for(const t of g.turns) if(t.kind === 'ooc' && !t.sx){ t.sx = 1; for(const m of String(t.raw || '').matchAll(/^тайна закрыта:\s*(.+)$/gim)) dropSecret(g.w, m[1], 2, true); } tidyQueue(g.w, g.turns.length);
+  const old = g.w.people.some(p => p.mem == null); for(const p of g.w.people){ fixPerson(p); if(p.dead && p.gone && !isDeath(p.gone)){ p.dead = false; p.gone = ''; } } if(old) upgrade(g); tidyPeople(g); tidySecrets(g.w); for(const t of g.turns) if(t.kind === 'ooc' && !t.sx){ t.sx = 1; for(const m of String(t.raw || '').matchAll(/^тайна закрыта:\s*(.+)$/gim)) dropSecret(g.w, m[1], 2, true); } tidyQueue(g.w, g.turns.length);
   return g;
 }
+
+/* Умер ли человек по этой записи. «Едва не погибла», «приговорён к казни», «узнал, что брат убит», «убита горем» — живы */
+const DEAD_WORD = /(?<![а-я])(умер(?:ла|ло|ли)?|погиб(?:ла|ло|ли)?|убит(?:а|о|ы)?(?!\s+(?:горем|новостью|известием|видом))|мертв(?:а|ы|о|ый|ая)?|казнен(?:а|о|ы|ная|ный)?|скончал(?:ся|ась|ись|ось)|(?:его|ее)\s+(?:убили|казнили|зарезали))(?![а-я])/g;
+const NOT_DEAD = /(?<![а-я])(?:(?:едва|чуть|почти|чудом|якобы|будто|словно|как|мнимо|мнимый|мнимая|если|бы|что|чтобы|кто|где|когда|не)|(?:не|притвор\S*|считал\S*|считают|считается|думал\S*|думают|думает|объявлен\S*|признан\S*|назван\S*|счит\S*|если|бы|боится|что|чтобы|котор\S*|чей|чья|чьи|кто|где|когда)\s+(?!и\s|сразу|скоро|дожд|доб)\S+)\s*$/;
+function isDeath(x){
+  const s = one(x).toLowerCase().replace(/ё/g, 'е'); for(const part of s.split(/\s*[,;.:—–(]\s*|\s+(?:но|а)\s+/)){ if(/^(что|чтобы|котор|чей|чья|чьи|кто|где|когда|как|если|пока|после|хотя)(?![а-я])/.test(part) || /^(после|до)\s+того/.test(part)) continue;
+    for(const m of part.matchAll(DEAD_WORD)){ const pre = part.slice(0, m.index), post = part.slice(m.index + m[0].length); if(!NOT_DEAD.test(pre + ' ') && !/^\s+бы(?![а-я])/.test(post) && !/(?<![а-я])(узна\S*|услыша\S*|брат|сын|отец|муж|друг|сестра|мать|жена|дочь)(?![а-я])/.test(pre)) return true; } } return false;
+}
+const isAlive = x => /(?<![а-я])(ожил|ожила|воскрес|воскресла|воскрешен|воскрешена|жив|жива|вернулся к жизни|вернулась к жизни|выжил|выжила)(?![а-я])/.test(one(x).toLowerCase().replace(/ё/g, 'е')) && !/(?<![а-я])не\s+(ожил|воскрес|жив|выжил)/.test(one(x).toLowerCase()) && !isDeath(x);
 
 /* Игры из версии 1.0: воспоминания, известные имена, тайна героя, перепутанные улики */
 function upgrade(g){
@@ -596,12 +605,12 @@ function upgrade(g){
 /* Условие («узнает, когда вскроет письмо») сохраняем словами: знать тайну заранее никто не должен */
 const COND = /как только|когда|если|пока|после того|в общих чертах|догадыва/i;
 function setWho(w, s, t){ t = one(t); s.note = COND.test(t) ? t.replace(/[.\s]+$/, '') : ''; s.who = s.note ? [] : whoKnows(w, t); return s; }
-const whoText = s => [s.note, s.who.join(', ')].filter(Boolean).join('; ') || (s.hero || s.mine ? 'никто, кроме самого героя' : 'никто');
+const whoText = s => [s.hk && !s.hero && !s.mine ? 'герой' : '', s.note, s.who.join(', ')].filter(Boolean).join('; ') || (s.hero || s.mine ? 'никто, кроме самого героя' : 'никто');
 const cleanWeather = v => one(v).replace(/^\d{1,2}[:.]\d{2}\s*[,;]?\s*/, '').replace(/^[^,;]*(утро|полдень|день|вечер|ночь|рассвет|сумерки|закат)\s*[,;]\s*/i, '').replace(/[.\s]+$/, '');
 const whoKnows = (w, t) => { t = one(t); if(!t || /^(никто|никому|нет)/i.test(t)) return []; const set = new Set(wordsOf(t).map(stem)); return w.people.filter(p => mentions(set, p.name)).map(p => p.name); };
 /* Та же тайна короче или длиннее — не вторая тайна, а новые знающие */
 const sameSecret = (a, b) => { const A = stemSet(a), B = stemSet(b); return sameFact(a, b) || Math.min(A.size, B.size) >= 3 && Math.max(inside(A, B), inside(B, A)) >= .99; };
-function tidySecrets(w){ const out = []; for(const s of w.secrets){ const o = out.find(x => !x.open === !s.open && sameSecret(x.x, s.x)); if(!o){ out.push(s); continue; } o.who = [...new Set(o.who.concat(s.who))]; o.clues.push(...s.clues); o.hero = o.hero || s.hero; o.mine = o.mine || s.mine; } w.secrets = out; }
+function tidySecrets(w){ const out = []; for(const s of w.secrets){ const o = out.find(x => !x.open === !s.open && sameSecret(x.x, s.x)); if(!o){ out.push(s); continue; } o.who = [...new Set(o.who.concat(s.who))]; o.clues.push(...s.clues); o.hero = o.hero || s.hero; o.mine = o.mine || s.mine; o.hk = o.hk || s.hk; } w.secrets = out; }
 /* «тайна закрыта»: в мире всё уже не так. Своими тайнами распоряжается только игрок */
 function dropSecret(w, x, need = 2, ask = false){ const X = stemSet(x); let best = null, bs = .5; for(const s of w.secrets){ if(s.open || s.hero || s.mine) continue; const S = stemSet(s.x), v = Math.max(inside(X, S), inside(S, X)); if(overlap(X, S) >= need && v >= bs && (v > bs || !best)){ bs = v; best = s; } } if(!best && ask){ /* Закрыть просит сам игрок, а ведущий назвал тайну своими словами: хватит общего предмета, если такая тайна одна */
     const names = new Set(w.people.map(p => p.name).concat(w.hero.name).flatMap(nameStems)), c = w.secrets.filter(s => !s.open && !s.hero && !s.mine && [...stemSet(s.x)].some(v => v.length >= 4 && !names.has(v) && [...X].some(y => y.length >= 4 && !names.has(y) && y.slice(0, 4) === v.slice(0, 4)))); if(c.length === 1) best = c[0]; }
@@ -689,10 +698,12 @@ function remember(p, x, weight, t, first){
 }
 /* Деньги бывают в нескольких монетах: «2 солнечника, 14 лунников и 7 искр» */
 function changeMoney(w, sign, n, unit){
+  if(!isFinite(n)) return false;
   const re = /(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё]*)/g, parts = []; let m; while((m = re.exec(w.hero.money))) parts.push([parseFloat(m[1].replace(',', '.')), m[2]]);
-  const u = wordsOf(unit)[0] || '', key = u && stem(u); let i = key ? parts.findIndex(p => { const s = stem(p[1]); return s === key || s.slice(0, 4) === key.slice(0, 4); }) : 0; let short = false;
-  if(i < 0 || !parts.length){ if(sign > 0){ parts.push([n, u || w.money.split(/[\s,(]/)[0] || '']); } else short = true; } else { const v = Math.round((parts[i][0] + sign * n) * 100) / 100; if(v < 0) short = true; parts[i][0] = Math.max(0, v); if(u && !parts[i][1]) parts[i][1] = u; }
-  w.hero.money = parts.filter(p => p[0] > 0).map(p => one(p[0] + ' ' + p[1])).join(', ') || 'пусто'; return !short;
+  const u = wordsOf(unit)[0] || '', key = u && stem(u); let i = key ? parts.findIndex(p => { const s = stem(p[1]); return s === key || s.slice(0, 4) === key.slice(0, 4); }) : 0; let short = false; if(i < 0 && parts.length === 1 && !parts[0][1]) i = 0;
+  if(i < 0 || !parts.length){ if(sign > 0){ parts.push([n, u || w.money.split(/[\s,(]/)[0] || '']); } else short = true; } else { const v = Math.round((parts[i][0] + sign * n) * 100) / 100; if(v < 0) short = true; else { parts[i][0] = v; if(u && !parts[i][1]) parts[i][1] = u; } }
+  if(short) return false;
+  w.hero.money = parts.filter(p => p[0] > 0).map(p => one(p[0] + ' ' + p[1])).join(', ') || 'пусто'; return true;
 }
 
 /* ---------- Разбор строк «ключ: значение; поле: значение» ---------- */
@@ -771,7 +782,7 @@ function findPlace(w, name){ const l = one(name).toLowerCase(), A = stemSet(name
 const RANKS = ['новичок', 'умелый', 'мастер', 'великий', 'за пределом людского'];
 const OOC_KEYS = /^(исправить|изменилось|факт|герой|вещь|вещи|деньги|состояние|умение|узнал|узнала|отношение|место|судьба|тайна|тайна закрыта|рядом|человек|желание)$/;
 function applyEnd(g, lines, scene, tn, ooc){
-  const w = g.w, ch = [], warn = [], t0 = w.t; let placeSet = false, hereSet = false, sum = '';
+  const w = g.w, ch = [], warn = [], fix = [], t0 = w.t, near0 = w.here.slice(); let placeSet = false, hereSet = false, timeSet = false, sum = '';
   const names = new Set(w.people.map(p => p.name).concat(w.hero.name).flatMap(nameStems)), low = t => { t = String(t || ''); const f = wordsOf(t)[0] || ''; return names.has(stem(f)) || f.length > 1 && f === f.toUpperCase() ? t : t ? t[0].toLowerCase() + t.slice(1) : t; };
   const say = (x, hid) => ch.push({x:one(x), hid:!!hid});
   /* Модель пишет о чувствах человека, но забыла его представить — значит, он уже что-то значит. Толпу не заводим */
@@ -779,10 +790,15 @@ function applyEnd(g, lines, scene, tn, ooc){
   const person = (name, make) => { name = one(name).replace(/[«»"]/g, ''); if(!name || isHero(w, name)) return null; let p = findPerson(w, name); if(!p && make && name.length < 50){ p = fixPerson({name:cap(name), first:tn}); w.people.push(p); } return p; };
   /* Сначала время и новые люди, в конце — кто рядом: порядок строк у моделей бывает любым */
   const ord = k => k === 'время' ? 0 : /человек/.test(k) ? 1 : k === 'место' ? 2 : k === 'рядом' ? 4 : 3; lines = lines.map((x, i) => [x, i]).sort((a, b) => ord(a[0][0]) - ord(b[0][0]) || a[1] - b[1]).map(x => x[0]);
+  /* Модель иногда повторяет ту же строку: второй раз она ничего не значит */
+  const once = new Set(); lines = lines.filter(([k, v]) => { const y = k + '|' + one(v).toLowerCase(); return once.has(y) ? false : once.add(y); });
+  /* Тайну узнают от того, кто её знает, или видят сами. Иначе это мог быть только вымысел модели */
+  const sset = new Set(wordsOf(scene).map(stem)), nearby = p => !!p && (near0.includes(p.id) || w.here.includes(p.id) || mentions(sset, p.name)), holds = (s, p) => s.who.includes(p.name);
+  const heard = (s, p, src) => { const heroKnows = s.hero || s.mine || s.hk; if(p && !nearby(p)) return false; if(src){ if(isHero(w, src)) return !!heroKnows; const q = findPerson(w, src); if(q) return q !== p && holds(s, q); if(/(?<![а-я])(сам|сама|увид|услыш|подслуш|прочит|прочл|прочел|догад|понял|письм|бумаг|запис|лист|книг|улик|след|документ)/i.test(src.replace(/ё/g, 'е'))) return true; } return !!heroKnows || w.people.some(q => q !== p && nearby(q) && holds(s, q)); };
   for(let [k, v] of lines){
     if(!v || (EMPTY.test(v) && !/^(рядом|состояние)$/.test(k)) || (ooc && !OOC_KEYS.test(k))) continue;
     if(k === 'итог'){ sum = v.replace(/^[«"]|[»"]$/g, ''); }
-    else if(k === 'время'){ const d = parseDur(v, w.t); if(d == null) warn.push('время не понято: ' + v); else w.t += d; }
+    else if(k === 'время'){ const d = /^\s*[-−–]\s*\d/.test(v) ? null : parseDur(v, w.t); if(d == null) warn.push('время не понято: ' + v); else if(timeSet) warn.push('второе время не учтено: ' + v); else { timeSet = true; w.t += d; } }
     else if(k === 'погода'){ w.weather = cleanWeather(v); }
     else if(k === 'место'){
       const f = fields(v); let [h, tail] = f.list.length ? [f.head, f.get('вид', 'что', 'описание')] : headTail(v);
@@ -816,7 +832,9 @@ function applyEnd(g, lines, scene, tn, ooc){
       const st = f.all('задумал', 'шаг', 'задумала'); if(st.length) p.steps = st.map(y => parseStep(y, w.t)).sort((a, b) => a.due - b.due).slice(0, 4); if(x || st.length) say(p.name + ' теперь хочет: ' + low(p.want), true);
     }
     else if(k === 'узнал' || k === 'узнала' || k === 'узнали'){
-      const [n, x] = headTail(v); if(!x) continue; const all = /^все$/i.test(n), sec = w.secrets.find(s => s.x && (sameFact(s.x, x) || inside(stemSet(s.x), stemSet(x)) >= .6));
+      const sm = v.match(/[\s;,.]*(?:от кого|источник|откуда)\s*[:：]\s*(.+)$/i), src = sm ? one(sm[1]).replace(/[.\s]+$/, '') : '', [n, x] = headTail(sm ? v.slice(0, sm.index) : v); if(!x) continue; const all = /^все$/i.test(n), sec = w.secrets.find(s => s.x && (sameFact(s.x, x) || inside(stemSet(s.x), stemSet(x)) >= .6));
+      if(sec && isHero(w, n)){ if(!sec.hk && !sec.hero && !sec.mine){ sec.hk = true; if(pushFact(w.hero.knows, x, tn, 16)) say('Ты теперь знаешь: ' + low(x)); } continue; }
+      if(sec && !ooc && !sec.open){ const q = all ? null : person(n); if((all || q && !holds(sec, q)) && !heard(sec, q, src)){ warn.push('непонятно, откуда узнали тайну: ' + n); fix.push('ты записал, что ' + (all ? 'все узнали' : n + ' знает') + ' тайну, но не видно, от кого; пока это не засчитано. Если это правда случилось, повтори строку «узнал» и допиши «от кого»'); continue; } }
       if(sec){ if(all){ sec.open = true; say('Тайна раскрыта: ' + sec.x); } else { const p = person(n); if(p && !sec.who.includes(p.name)){ sec.who.push(p.name); say(p.name + ' знает тайну: ' + low(sec.x)); } } continue; }
       if(all) continue; if(isHero(w, n)){ if(pushFact(w.hero.knows, x, tn, 16)) say('Ты теперь знаешь: ' + low(x)); continue; } const p = person(n); if(p && pushFact(p.knows, x, tn, 24)) say(p.name + ' знает: ' + low(x));
     }
@@ -835,7 +853,7 @@ function applyEnd(g, lines, scene, tn, ooc){
         if(minus){ if(i >= 0){ say('Больше нет: ' + w.hero.items[i]); w.hero.items.splice(i, 1); } else if(/^\d/.test(nm) && w.hero.money && changeMoney(w, -1, parseFloat(nm), nm.replace(/^[\d.,\s]+/, ''))) say('Деньги: ' + w.hero.money); else warn.push('нет такой вещи: ' + nm); } else if(i >= 0) w.hero.items[i] = nm.length > w.hero.items[i].length ? nm : w.hero.items[i]; else { w.hero.items.push(nm); say('Появилось: ' + nm); } }
     }
     else if(k === 'деньги'){ const ms = [...v.matchAll(/([+\-−–])\s*(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё]*)/g)];
-      if(ms.length){ for(const m of ms) if(!changeMoney(w, m[1] === '+' ? 1 : -1, parseFloat(m[2].replace(',', '.')), m[3])) warn.push('не хватило денег: ' + m[0]); } else w.hero.money = v; say('Деньги: ' + w.hero.money); }
+      if(ms.length){ const was = w.hero.money; let bad = ''; for(const m of ms) if(!bad && !changeMoney(w, m[1] === '+' ? 1 : -1, parseFloat(m[2].replace(',', '.')), m[3])) bad = one(m[0]); if(bad){ w.hero.money = was; warn.push('не хватило денег: ' + bad); say('Денег не хватило, кошелёк не тронут: ' + (was || 'пусто')); fix.push('герой не мог заплатить «' + bad + '»: у него есть только ' + (was || 'ничего') + '. Кошелёк не изменился, учти это'); continue; } } else w.hero.money = v; say('Деньги: ' + w.hero.money); }
     else if(k === 'состояние'){ const x = EMPTY.test(v) || /^(здоров|в порядке|норм|цел)/i.test(v) ? '' : v; if(x !== w.hero.state){ w.hero.state = x; say('Состояние: ' + (x || 'в порядке')); } }
     else if(k === 'умение'){ const [n, r] = headTail(v); setSkill(w, n, r); say('Умение: ' + n + (r ? ', ' + r : '')); }
     else if(k === 'факт'){ if(pushFact(w.facts, v, tn)) say(v); }
@@ -844,9 +862,9 @@ function applyEnd(g, lines, scene, tn, ooc){
     else if(k === 'последствие'){ const f = fields(v); let when = f.get('когда', 'через'), what = f.get('что'), h = f.head; const d = parseDur(when || h, w.t); if(!what){ const [a, b] = headTail(h); what = d != null && b ? b : h; } if(what){ const p = f.get('кто') ? findPerson(w, f.get('кто')) : null; enqueue(w, {src:'последствие', due:w.t + (d == null ? DAY : d), where:f.get('где'), who:p ? p.id : '', x:what}); say('Аукнется: ' + low(what), true); } }
     else if(k === 'линия' || k === 'линия закрыта' || k === 'новая линия'){ setLine(w, k, v, tn); }
     else if(k === 'случилось'){ for(const n of v.match(/\d+/g) || []){ const q = w.queue.find(y => y.n === +n); if(q && !q.done){ q.done = true; w.lastRipe = tn; const p = q.src === 'план' && w.people.find(y => y.id === q.who); if(p && p.steps.length && p.steps[0].qn === q.n){ p.log.push({t:w.t, x:p.steps[0].x, known:true}); p.steps.shift(); } } } }
-    else if(k === 'судьба'){ const [n, x] = headTail(v), p = person(n); if(!p || !x) continue; if(/(умер|погиб|убит|мёртв|мертв|казн|скончал)/i.test(x)){ p.dead = true; p.steps = []; for(const q of w.queue) if(q.who === p.id && q.src !== 'последствие') q.done = true; w.here = w.here.filter(i => i !== p.id); } p.gone = x; say(p.name + ': ' + low(x)); }
+    else if(k === 'судьба'){ const [n, x] = headTail(v), p = person(n); if(!p || !x) continue; if(p.dead && isAlive(x)){ p.dead = false; p.gone = ''; say(p.name + ': ' + low(x)); continue; } if(!p.dead && !isDeath(x) && /умер|умир|погиб|убит|м[её]ртв|казн|смерт|ранен|скончал/i.test(x)){ p.log.push({t:w.t, x, known:true}); if(p.log.length > 12) p.log.shift(); say(p.name + ': ' + low(x)); continue; } if(isDeath(x)){ p.dead = true; p.steps = []; for(const q of w.queue) if(q.who === p.id && q.src !== 'последствие') q.done = true; w.here = w.here.filter(i => i !== p.id); } p.gone = x; say(p.name + ': ' + low(x)); }
   }
-  if(ooc) return {ch, warn, sum:'', jumped:false};
+  if(ooc) return {ch, warn, fix, sum:'', jumped:false};
   /* Не пришло главное — восстанавливаем кодом, чтобы память не прерывалась */
   const set = new Set(wordsOf(scene).map(stem));
   if(!hereSet){ if(placeSet) w.here = []; for(const p of w.people) if(!p.dead && !w.here.includes(p.id) && mentions(set, p.name) && scene.includes('—')) w.here.push(p.id); w.here = w.here.slice(-8); warn.push('нет строки «рядом»'); }
@@ -857,7 +875,7 @@ function applyEnd(g, lines, scene, tn, ooc){
   if(!sum){ warn.push('нет строки «итог»'); sum = shortSum(scene); }
   w.log.push({tn, t:w.t, x:sum.slice(0, 420), place:w.place});
   runPlans(w, tn);
-  return {ch, warn, sum, jumped:w.t - t0 >= 180};
+  return {ch, warn, fix, sum, jumped:w.t - t0 >= 180};
 }
 function shortSum(scene){ const s = String(scene).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]+/g) || [scene]; const good = s.filter(x => !/^\s*[—–]/.test(x) && x.length > 30); return one((good[good.length - 1] || s[0] || '').slice(0, 260)); }
 function setSkill(w, n, r){ n = one(n); if(!n) return; const i = w.hero.skills.findIndex(s => alike(stemSet(s.name), stemSet(n)) >= .6 || s.name.toLowerCase() === n.toLowerCase()); if(i >= 0){ if(r) w.hero.skills[i].rank = r; } else w.hero.skills.push({name:n, rank:r || ''}); }
@@ -974,7 +992,7 @@ const P_FORMAT = `ФОРМАТ ОТВЕТА: три части, метки пи�
 отношение: имя; тепло +1; доверие -1; уважение +1; почему: поступок героя, который человек запомнит (от 1 — чуть, до 3 — перелом)
 мнение: имя; считает героя: кем он его принимает, верно или ошибочно; настроение: чувство и из-за чего, если останется после сцены (только когда это новое или изменилось)
 желание: имя; хочет: …; задумал: через сколько — что сделает
-узнал: имя — что именно
+узнал: имя — что именно; от кого: имя, или как увидел сам
 вещь: + название или - название
 деньги: + сколько или - сколько
 состояние: раны, усталость, прочее; или здоров
@@ -1127,6 +1145,7 @@ function buildTurn(g, u, kind, modelId, leap){
     const tk = tics(g); if(tk.length) notes.push('приелось, обойдись без этого: ' + tk.join(', ') + '. Чувство видно и по делу, и по словам, и по тому, что человек выбрал');
     if(prev && /[\u3040-\u9fff\uac00-\ud7af]|[а-яё]\s+[a-z]{4,}\s+[а-яё]/i.test(prev.text)) notes.push('в прошлом ответе проскочили слова на чужом языке; пиши только по-русски');
     const l3 = all.filter(t => t.kind !== 'ooc').slice(-3); if(l3.length >= 2 && l3.filter(t => endsAsk(t.text) || /(^|\n)\s*[—–][^\n]*$/.test(t.text.trim())).length >= 2) notes.push('последние ответы кончались тем, что кто-то обращался к герою; если сцена этого не требует, закончи иначе: люди заняты друг другом и собой');
+    if(prev && prev.fix) for(const x of prev.fix.slice(0, 2)) notes.push('в прошлом итоге ' + x);
     if(prev && prev.noend) notes.push('в прошлом ответе не было части [[ИТОГ]], из-за этого теряется память; обязательно добавь её');
     if(g.wide > 0 && prev && prev.mid !== modelId) notes.push('ты продолжаешь игру после другого ведущего; перечитай сцены выше и продолжи ровно с последнего момента, в той же манере и с теми же людьми');
   }
@@ -1358,7 +1377,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.5';
+const VERSION = '2.6';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -1370,6 +1389,7 @@ const store = {mode:'mem', db:null, mem:{},
   idb(mode, f){ return new Promise((ok, no) => { const tx = this.db.transaction('kv', mode), r = f(tx.objectStore('kv')); tx.oncomplete = () => ok(r && r.result); tx.onerror = tx.onabort = () => no(tx.error || new Error('abort')); }); },
   async get(k){ if(this.mode === 'idb') return this.idb('readonly', s => s.get(k)); if(this.mode === 'ls'){ const v = localStorage.getItem('sh.' + k); return v ? JSON.parse(v) : undefined; } return this.mem[k]; },
   async set(k, v){ if(this.mode === 'idb') return this.idb('readwrite', s => s.put(v, k)); if(this.mode === 'ls'){ localStorage.setItem('sh.' + k, JSON.stringify(v)); return; } this.mem[k] = v; },
+  async keys(pre){ if(this.mode === 'idb') return this.idb('readonly', s => s.getAllKeys(IDBKeyRange.bound(pre, pre + '\uffff'))); return []; },
   async del(k){ if(this.mode === 'idb') return this.idb('readwrite', s => s.delete(k)); if(this.mode === 'ls') return localStorage.removeItem('sh.' + k); delete this.mem[k]; }
 };
 let saveT = 0;
@@ -1383,7 +1403,7 @@ const count = g => () => { g.stat.req++; };
 /* Цена запроса: её говорит сам сервис, иначе считаем по его прейскуранту */
 const priceOf = ref => { const c = ref && conn(ref.c); return c && c.meta && c.meta[ref.m] || null; };
 const usd = v => v == null ? '' : v >= 1 ? '$' + v.toFixed(2).replace('.', ',') : v >= .01 ? '$' + v.toFixed(3).replace('.', ',') : '$' + v.toFixed(4).replace('.', ',');
-function addUsage(g, r, reqTok, outText){ const u = r.usage || {}, pr = priceOf(g.model), money = u.cost != null ? u.cost : pr ? ((u.in || reqTok) * pr[0] + (u.out || est(outText)) * pr[1]) / 1e6 : null; if(money != null) g.stat.cost = (g.stat.cost || 0) + money; g.stat.tin += u.in || reqTok; g.stat.tout += u.out || est(outText); g.stat.cached += u.cached || 0; g.stat.last = {in:u.in || reqTok, real:!!u.in, out:u.out || est(outText), cached:u.cached || 0, cost:money}; }
+function addUsage(g, r, reqTok, outText, ref){ const u = r.usage || {}, pr = priceOf(ref || g.model), money = u.cost != null ? u.cost : pr ? ((u.in || reqTok) * pr[0] + (u.out || est(outText)) * pr[1]) / 1e6 : null; if(money != null) g.stat.cost = (g.stat.cost || 0) + money; g.stat.tin += u.in || reqTok; g.stat.tout += u.out || est(outText); g.stat.cached += u.cached || 0; g.stat.last = {in:u.in || reqTok, real:!!u.in, out:u.out || est(outText), cached:u.cached || 0, cost:money}; }
 const reqTok = r => est(r.sys) + r.msgs.reduce((a, m) => a + est(m.content) + 4, 0);
 const logErr = (g, where, e) => { g.errs.push({t:new Date().toISOString(), where, status:e.status || 0, msg:e.message, body:e.body || ''}); if(g.errs.length > 40) g.errs.shift(); };
 let wl = null; async function awake(on){ try{ if(on && navigator.wakeLock && !wl) wl = await navigator.wakeLock.request('screen'); else if(!on && wl){ await wl.release(); wl = null; } }catch(e){ wl = null; } }
@@ -1407,9 +1427,9 @@ async function makeWorld(g, onProgress){
 /* ---------- Жизнь мира за кадром ---------- */
 function wantStep(g, tr){ const every = +g.opt.step; if(!every || !g.w.people.length) return false; const n = g.turns.length - g.w.step.n, dt = g.w.t - g.w.step.t; return n >= ((g.steps || []).length ? every : Math.min(every, 3)) || (n >= 2 && dt >= 600) || (tr && tr.t1 - tr.t0 >= 480 && dt >= 480); }
 function startStep(g, years){
-  const c = resolve(g.model); if(!c || stepJob) return; const ac = new AbortController(), req = years ? buildAge(g, years, '', true) : buildStep(g), at = g.turns.length;
+  const bg = g.opt.bg && resolve(g.opt.bg) ? g.opt.bg : g.model, c = resolve(bg); if(!c || stepJob) return; const ac = new AbortController(), req = years ? buildAge(g, years, '', true) : buildStep(g), at = g.turns.length;
   const job = stepJob = {ac, g, p:(async () => {
-    try{ const r = await call(c, req.sys, req.msgs, {signal:ac.signal, effort:g.opt.effort, tries:1, count:count(g)}); addUsage(g, r, reqTok(req), r.text); while(busy && G === g && !ac.signal.aborted) await new Promise(z => setTimeout(z, 200)); if(ac.signal.aborted || g.turns.length < at) return; const tx = bare(r.text), put = x => years ? applyAge(x, tx, years, true) : applyStep(x, tx, req.ch); for(const s of g.snaps) if(s.n >= at) put(Object.assign({}, g, {w:s.w, turns:g.turns.slice(0, s.n)})); const n = put(g); g.steps = (g.steps || []).slice(-11).concat({n:at, raw:r.text.slice(0, 6000), used:n, years:years || 0}); }
+    try{ const r = await call(c, req.sys, req.msgs, {signal:ac.signal, effort:g.opt.effort, tries:1, count:count(g)}); addUsage(g, r, reqTok(req), r.text, bg); while(busy && G === g && !ac.signal.aborted) await new Promise(z => setTimeout(z, 200)); if(ac.signal.aborted || g.turns.length < at) return; const tx = bare(r.text), put = x => years ? applyAge(x, tx, years, true) : applyStep(x, tx, req.ch); for(const s of g.snaps) if(s.n >= at) put(Object.assign({}, g, {w:s.w, turns:g.turns.slice(0, s.n)})); const n = put(g); g.steps = (g.steps || []).slice(-11).concat({n:at, raw:r.text.slice(0, 6000), used:n, years:years || 0}); }
     catch(e){ if(!ac.signal.aborted){ logErr(g, 'жизнь мира', e); g.w.step.n = g.turns.length - Math.max(0, +g.opt.step - 2); } }
     finally{ if(stepJob === job) stepJob = null; lifeUi(); save(); if(G === g) renderSheet(true); }
   })()}; lifeUi();
@@ -1430,7 +1450,7 @@ async function play(kind, u, cont, leap, aged){
   busy = true; barUi();
   while(g.turns.length && g.turns[g.turns.length - 1].err && !cont) g.turns.pop();
   const n = cont ? cont.n : g.turns.length; if(g.alts && g.alts.n >= n && !(g.alts.n === n && g.alts.list.some(v => v && v.tr.u === u && v.tr.kind === kind))) g.alts = null;
-  if(!cont){ g.snaps = g.snaps.filter(s => s.n < n).slice(-11); g.snaps.push({n, w:structuredClone(g.w), winFrom:g.winFrom, wide:g.wide}); }
+  if(!cont) addSnap(g, n);
   else { const s = g.snaps.find(x => x.n === n); if(s) g.w = structuredClone(s.w); g.turns.pop(); }
   const tr = cont || {id:uid(), n, kind, u, text:'', plan:'', sum:'', t0:g.w.t, t1:g.w.t, near:'', ch:[]}; const before = cont ? cont.raw || cont.text : '';
   if(leap){ tr.leap = leap; if(aged) tr.aged = aged; }
@@ -1456,15 +1476,32 @@ function finish(g, tr, raw, cut, kind){
   if(kind === 'ooc'){ const o = raw.match(M_END); tr.text = (o ? raw.slice(0, o.index) : raw).replace(M_PLAN, '').replace(M_SCENE, '').trim(); const r = applyEnd(g, parseLines(o ? raw.slice(o.index + o[0].length) : ''), '', n, true); tr.ch = r.ch; tr.t1 = g.w.t; }
   else {
     tr.text = a.scene; if(!tr.text){ tr.err = 'Модель прислала только служебные строки, без сцены. Попробуй ещё раз или выбери другую модель.'; const s = g.snaps.find(x => x.n === n); if(s) g.w = structuredClone(s.w); live = null; renderTurn(tr); barUi(); save(); return; }
-    const r = applyEnd(g, parseLines(a.end), tr.text, n); tr.sum = r.sum; tr.ch = r.ch; tr.t1 = g.w.t; tr.noend = !a.end; tr.where = g.w.place; tr.near = g.w.people.filter(p => g.w.here.includes(p.id)).map(p => p.name).concat(g.w.hereText || []).join(', '); tr.cut = !!cut && !/рядом\s*:/i.test(a.end); if(r.warn.length) tr.dbg.warn = r.warn; if(g.wide > 0) g.wide--;
+    const r = applyEnd(g, parseLines(a.end), tr.text, n); tr.sum = r.sum; tr.ch = r.ch; if(r.fix.length) tr.fix = r.fix; else delete tr.fix; tr.t1 = g.w.t; tr.noend = !a.end; tr.where = g.w.place; tr.near = g.w.people.filter(p => g.w.here.includes(p.id)).map(p => p.name).concat(g.w.hereText || []).join(', '); tr.cut = !!cut && !/рядом\s*:/i.test(a.end); if(r.warn.length) tr.dbg.warn = r.warn; if(g.wide > 0) g.wide--;
   }
   if(live && live.tr === tr){ live.raw = raw; live.done = true; tick(); } else renderTurn(tr);
   barUi(); lightUi(); renderSheet(true); save(); const gone = tr.t1 - tr.t0; if(kind !== 'ooc' && !tr.cut && +g.opt.step && gone >= 25 * DAY) startStep(g, gone); else if(kind !== 'ooc' && !tr.cut && wantStep(g, tr)) startStep(g); else lifeUi();
 }
 /* Описание кадра: отдельный короткий запрос, в игру не вмешивается */
 async function picture(g, tr){ const c = resolve(g.model); if(!c) throw new Error('Сначала выбери модель.'); const rq = buildPic(g, tr), r = await call(c, rq.sys, rq.msgs, {effort:g.opt.effort, tries:1, count:count(g)}); addUsage(g, r, reqTok(rq), r.text); tr.pic = bare(r.text).trim(); save(); }
+/* ---------- Снимки мира перед каждым ходом ----------
+   Последние двенадцать лежат в самой игре. Старые сжимаются и уходят в отдельные записи браузера: сохранение от них не тяжелеет, а вернуться можно к любому ходу */
+const KEEP = 12;
+async function squeeze(t){ if(typeof CompressionStream === 'undefined') return t; return new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); }
+async function unsqueeze(b){ return typeof b === 'string' ? b : new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+async function archive(g, s){ if(store.mode !== 'idb') return; s.k = s.k || uid(); const k = s.k, n = s.n; try{ await store.set('sn.' + g.id + '.' + k, await squeeze(JSON.stringify({w:s.w, winFrom:s.winFrom, wide:s.wide}))); if(n < g.turns.length || g.snaps.some(x => x.n > n)) g.arc = g.arc.filter(a => a[0] !== n).concat([[n, k]]); save(); }catch(e){} }
+function addSnap(g, n){ g.snaps = g.snaps.filter(s => s.n < n); g.arc = g.arc.filter(a => a[0] < n); g.snaps.push({n, k:uid(), w:structuredClone(g.w), winFrom:g.winFrom, wide:g.wide}); while(g.snaps.length > KEEP) archive(g, g.snaps.shift()); }
+const canBack = (g, n) => g.snaps.some(s => s.n === n) || g.arc.some(a => a[0] === n);
+/* Достать старый снимок. Указания и запомненные сцены берём нынешние, какими они были заведены к тому ходу */
+async function bringSnap(g, n){
+  if(g.snaps.some(s => s.n === n)) return true; const a = g.arc.find(x => x[0] === n); if(!a) return false;
+  let s; try{ s = JSON.parse(await unsqueeze(await store.get('sn.' + g.id + '.' + a[1]))); }catch(e){ return false; } if(!s || !s.w) return false;
+  const ids = new Set(g.turns.slice(0, n).map(t => t.id)); s.w.rules = structuredClone(g.w.rules.filter(r => (r.tn || 0) < n)); s.w.anchors = structuredClone(g.w.anchors.filter(x => ids.has(x.turn)));
+  g.snaps = g.snaps.concat({n, k:a[1], w:s.w, winFrom:s.winFrom, wide:s.wide}).sort((x, y) => x.n - y.n); return true;
+}
+/* Правка карточки доходит и до снимков, если там стояло то же самое: иначе «Другой ответ» вернул бы старый текст */
+const worldsOf = g => [g.w].concat(g.snaps.map(s => s.w), g.alts ? g.alts.list.filter(Boolean).map(v => v.w).concat(g.alts.snap.w) : []);
 /* Вернуться к моменту перед ходом n */
-function rewind(g, n){ const s = g.snaps.find(x => x.n === n); if(!s) return false; stopStep(); if(g.alts && g.alts.n >= n) g.alts = null; g.w = structuredClone(s.w); g.winFrom = s.winFrom; g.wide = s.wide; g.turns = g.turns.slice(0, n); g.snaps = g.snaps.filter(x => x.n < n); live = null; return true; }
+function rewind(g, n){ const s = g.snaps.find(x => x.n === n); if(!s) return false; stopStep(); if(g.alts && g.alts.n >= n) g.alts = null; g.w = structuredClone(s.w); g.winFrom = s.winFrom; g.wide = s.wide; g.turns = g.turns.slice(0, n); g.snaps = g.snaps.filter(x => x.n < n); g.arc = g.arc.filter(a => a[0] < n); live = null; return true; }
 /* ---------- Варианты последнего ответа ----------
    «Другой ответ» не стирает прежний: вместе с текстом хранится и мир после него, поэтому к любому варианту можно вернуться.
    list[i] — отложенные варианты, i — какой сейчас на экране. Начался следующий ход — остаётся только выбранный */
@@ -1487,7 +1524,8 @@ function showAlt(g, j, gone){
 /* ---------- Контрольные точки: вся игра целиком, под своим именем ---------- */
 const marksOf = g => S.marks[g.id] || [];
 async function addMark(g, name, auto){
-  const x = structuredClone(g), L = marksOf(g).slice(), m = {id:uid(), name:one(name).slice(0, 80) || (g.w.place ? cap(g.w.place) : 'Без названия'), t:Date.now(), when:dayRu(g.w.t) + ', ' + clock(g.w.t), n:sceneTurns(g).length, auto:!!auto}; x.snaps = []; x.alts = null; x.steps = [];
+  const x = structuredClone(g), L = marksOf(g).slice(), m = {id:uid(), name:one(name).slice(0, 80) || (g.w.place ? cap(g.w.place) : 'Без названия'), t:Date.now(), when:dayRu(g.w.t) + ', ' + clock(g.w.t), n:sceneTurns(g).length, auto:!!auto}; x.alts = null; x.steps = [];
+  for(const s of g.snaps) await archive(g, s); x.arc = structuredClone(g.arc.filter(a => a[0] < g.turns.length)); x.snaps = [];
   await store.set('cp.' + g.id + '.' + m.id, x); L.unshift(m); const extra = L.filter(y => y.auto).slice(3); for(const y of extra) await store.del('cp.' + g.id + '.' + y.id); S.marks[g.id] = L.filter(y => !extra.includes(y)); await store.set('settings', S); return m;
 }
 async function delMark(g, id){ await store.del('cp.' + g.id + '.' + id); S.marks[g.id] = marksOf(g).filter(m => m.id !== id); await store.set('settings', S); }
@@ -1496,10 +1534,10 @@ async function loadMark(g, id){
   const x = await store.get('cp.' + g.id + '.' + id); if(!x) throw new Error('точка не найдена'); stopStep(); await addMark(g, 'Перед возвратом' + (g.w.place ? ': ' + g.w.place : ''), true);
   const y = structuredClone(x); Object.assign(y, {id:g.id, name:g.name, model:g.model, opt:g.opt, stat:g.stat, errs:g.errs, snaps:[], alts:null}); return fixGame(y);
 }
-async function dropMarks(id){ for(const m of S.marks[id] || []) await store.del('cp.' + id + '.' + m.id); delete S.marks[id]; }
+async function dropMarks(id){ for(const m of S.marks[id] || []) await store.del('cp.' + id + '.' + m.id); delete S.marks[id]; for(const k of await store.keys('sn.' + id + '.')) await store.del(k); }
 
 /* ---------- Указания ведущему: правка сразу и в снимках для отмены, чтобы «Другой ответ» её не вернул ---------- */
-function ruleEach(g, x, f){ for(const w of [g.w].concat(g.snaps.map(s => s.w), g.alts ? g.alts.list.filter(Boolean).map(v => v.w).concat(g.alts.snap.w) : [])) w.rules = w.rules.map(r => r.x === x ? f(Object.assign({}, r)) : r).filter(Boolean); }
+function ruleEach(g, x, f){ for(const w of worldsOf(g)) w.rules = w.rules.map(r => r.x === x ? f(Object.assign({}, r)) : r).filter(Boolean); }
 function keepRule(g, tr){ const x = one(tr.u); if(!x) return; const n = tr.n; for(const w of [g.w].concat(g.snaps.filter(s => s.n > n).map(s => s.w))) if(!w.rules.some(r => r.x === x)) w.rules.push({x, tn:n}); tr.keep = 1; }
 
 /* Что получится из написанного: указание, тайна, разговор вне сцены или обычный ход */
@@ -1509,15 +1547,15 @@ function kindOf(t){ t = t.trim(); const m = t.match(GM_RE); if(m) return SEC_RE.
 function send(text, sure){
   const g = G; if(!g || busy) return; text = text.replace(/\s+$/, ''); const t = text.trim();
   const gm = t.match(GM_RE); if(gm && !one(gm[1])){ putBack(t); toast('Впиши указание после двоеточия'); return; }
-  if(gm){ g.alts = null; const x = one(gm[1]), sec = x.match(/^(тайна|секрет)\s*[:：]\s*(.+)$/i); while(g.turns.length && g.turns[g.turns.length - 1].err) g.turns.pop(); g.snaps = g.snaps.filter(s => s.n !== g.turns.length); g.snaps.push({n:g.turns.length, w:structuredClone(g.w), winFrom:g.winFrom, wide:g.wide});
+  if(gm){ g.alts = null; const x = one(gm[1]), sec = x.match(/^(тайна|секрет)\s*[:：]\s*(.+)$/i); while(g.turns.length && g.turns[g.turns.length - 1].err) g.turns.pop(); addSnap(g, g.turns.length);
     if(sec){ const f = fields(sec[2].replace(/\s*[|]\s*/g, '; ')), who = f.get('знают', 'знает'); g.w.secrets.push({id:uid(), x:f.head, clues:[], mine:true, tn:g.turns.length, note:'', who:whoKnows(g.w, who)}); } else g.w.rules.push({x, tn:g.turns.length});
     const tr = {id:uid(), n:g.turns.length, kind:'note', u:'', text:(sec ? 'Тайна записана: ' : 'Ведущий будет помнить: ') + (sec ? one(sec[2]) : x), t0:g.w.t, t1:g.w.t, ch:[]}; g.turns.push(tr); renderTurn(tr, true); renderSheet(true); save(); return; }
   if(!t) return play('pass', ''); const lp = !sure && leapOf(t); if(lp && g.turns.length){ askLeap(t, lp); return; } const o = t.match(/^\(\(([\s\S]*?)\)*$/); return o ? play('ooc', o[1].trim()) : play('', t);
 }
 /* ---------- Файлы ---------- */
 function download(name, text, type){ const b = new Blob([text], {type:type || 'application/json'}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
-function exportGame(g){ const x = structuredClone(g); delete x.snaps; delete x.alts; x.app = 'Своим ходом ' + VERSION; x.models = [...new Set(g.turns.map(t => t.mid).filter(Boolean))]; if(x.model) x.model = {m:x.model.m, host:midOf(g.model).split('|')[0]}; x.settings = {tries:S.tries, fb:S.fb ? midOf(S.fb) : ''}; return JSON.stringify(x); }
-function importGame(text){ const x = JSON.parse(text); if(!x || !x.w || !Array.isArray(x.turns)) throw new Error('это не файл игры «Своим ходом»'); const g = fixGame(x); delete g.app; delete g.models; delete g.settings; g.snaps = []; g.alts = null; for(const t of g.turns) if(t.kind === 'leap' && !t.leap) t.leap = 30 * DAY; if(S.games.some(y => y.id === g.id)) g.id = uid(); g.model = S.last || null; return g; }
+function exportGame(g){ const x = structuredClone(g); delete x.snaps; delete x.alts; delete x.arc; x.opt.bg = null; x.app = 'Своим ходом ' + VERSION; x.models = [...new Set(g.turns.map(t => t.mid).filter(Boolean))]; if(x.model) x.model = {m:x.model.m, host:midOf(g.model).split('|')[0]}; x.settings = {tries:S.tries, fb:S.fb ? midOf(S.fb) : ''}; return JSON.stringify(x); }
+function importGame(text){ const x = JSON.parse(text); if(!x || !x.w || !Array.isArray(x.turns)) throw new Error('это не файл игры «Своим ходом»'); const g = fixGame(x); delete g.app; delete g.models; delete g.settings; g.snaps = []; g.arc = []; g.alts = null; g.opt.bg = null; for(const t of g.turns) if(t.kind === 'leap' && !t.leap) t.leap = 30 * DAY; if(S.games.some(y => y.id === g.id)) g.id = uid(); g.model = S.last || null; return g; }
 const bookText = g => g.name + '\n\n' + sceneTurns(g).filter(t => t.kind !== 'ooc').map(t => (t.kind === '' ? '> ' + t.u + '\n\n' : '') + t.text).join('\n\n');
 
 /* ================= ЭКРАН ================= */
@@ -1559,7 +1597,7 @@ function turnHtml(tr){
   if(tr.cut && last) h += `<div class="oops"><p>Ответ оборвался. Мир уже учёл то, что успело прийти.</p><div class="row"><button class="btn main" data-a="cont">Дописать</button><button class="btn" data-a="regen">Заново</button></div></div>`;
   if(ui.why === tr.id) h += whyHtml(tr);
   if(ui.pic === tr.id) h += `<div class="why">${tr.pic ? `<p>${esc(tr.pic)}</p><div class="row"><button class="btn main" data-a="piccopy" data-id="${tr.id}">Копировать</button><button class="btn" data-a="picnew" data-id="${tr.id}">Составить заново</button><button class="btn ghost" data-a="picno">Скрыть</button></div>` : '<p role="status">Составляю описание того, что видно в кадре…</p>'}</div>`;
-  if(ui.sel === tr.id){ const an = G.w.anchors.find(a => a.turn === tr.id), can = G.snaps.some(s => s.n === tr.n);
+  if(ui.sel === tr.id){ const an = G.w.anchors.find(a => a.turn === tr.id), can = canBack(G, tr.n);
     h += `<div class="acts">${tr.kind === 'ooc' && !(tr.keep > 0) && !(last && !tr.keep) ? `<button data-a="keep" data-id="${tr.id}">Запомнить насовсем</button>` : ''}${tr.kind !== 'ooc' ? `<button data-a="why" data-id="${tr.id}">${ui.why === tr.id ? 'Скрыть разбор' : 'Почему так'}</button>` : ''}${last && tr.kind !== 'note' ? '<button data-a="regen">Другой ответ</button>' : ''}${can ? `<button data-a="back" data-id="${tr.id}">${last ? 'Отменить ход' : 'Вернуться сюда'}</button>` : ''}${tr.kind !== 'ooc' ? `<button data-a="anchor" data-id="${tr.id}">${an ? 'Ключи сцены' : 'Запомнить сцену'}</button>` : ''}${tr.kind !== 'ooc' ? `<button data-a="pic" data-id="${tr.id}">Описание для картинки</button>` : ''}<button data-a="edit" data-id="${tr.id}">Править текст</button><button data-a="copy" data-id="${tr.id}">Копировать</button></div>`; }
   return h;
 }
@@ -1672,7 +1710,7 @@ function personHtml(p){
   const mem = edit => p.mem.length && !(far && p.mem.every(m => m.t > far.t)) ? `<p style="margin-bottom:4px"><b>Помнит о тебе</b></p><ul class="mem">${p.mem.map((m, i) => far && m.t > far.t ? '' : `<li><span>${esc(cap(m.x))}${w.t - m.t >= DAY ? `<span class="dim small">${esc(durRu(w.t - m.t))} назад</span>` : ''}</span>${edit ? `<button class="x" data-a="memdel" data-id="${p.id}" data-i="${i}">Забыть</button>` : ''}</li>`).join('')}</ul>` : '';
   if(ui.per === p.id){
     h = F('name', 'Имя') + (far ? '<p class="dim">Вы давно не виделись. Каким он стал, ты узнаешь при встрече.</p>' : F('who', 'Кто это', 2) + F('look', 'Вид', 2)) + (S.peek ? F('nature', 'Характер', 2) + F('voice', 'Речь', 2) + F('past', 'Прошлое', 2) + F('want', 'Хочет', 2) + F('hide', 'Скрывает', 2) + F('ties', 'Связи', 2) + F('place', 'Где сейчас') : '') + (p.met ? `<div class="row">${[['warm', 'Тепло'], ['trust', 'Доверие'], ['resp', 'Уважение']].map(([f, l]) => `<label class="f" style="flex:1;min-width:80px"><span>${l}</span><input type="number" min="-100" max="100" data-p="${p.id}" data-f="${f}" value="${p[f]}"></label>`).join('')}</div><p class="dim">От −100 до 100, ноль — ровно.</p>${mem(true)}` : '')
-      + (S.peek && p.knows.length ? `<p class="hid"><b>Знает:</b></p><ul class="list">${p.knows.map((k, i) => `<li><span>${esc(k.x)}</span><button class="x" data-a="unknow" data-id="${p.id}" data-i="${i}">Забыть</button></li>`).join('')}</ul>` : '') + (S.peek ? '' : '<p class="dim">Характер, желания и секреты скрыты, чтобы не портить игру. Если хочешь править и их, включи внизу «Показывать скрытое».</p>') + `<div class="row"><button class="btn main" data-a="pdone" data-id="${p.id}">Готово</button><button class="btn danger" data-a="pdel" data-id="${p.id}">Убрать из мира</button></div>`;
+      + (S.peek && p.knows.length ? `<p class="hid"><b>Знает:</b></p><ul class="list">${p.knows.map((k, i) => `<li><span>${esc(k.x)}</span><button class="x" data-a="unknow" data-id="${p.id}" data-i="${i}">Забыть</button></li>`).join('')}</ul>` : '') + (S.peek ? '' : '<p class="dim">Характер, желания и секреты скрыты, чтобы не портить игру. Если хочешь править и их, включи внизу «Показывать скрытое».</p>') + `<div class="row"><button class="btn main" data-a="pdone" data-id="${p.id}">Готово</button>${dead ? `<button class="btn" data-a="palive" data-id="${p.id}">На самом деле жив</button>` : ''}<button class="btn danger" data-a="pdel" data-id="${p.id}">Убрать из мира</button></div>`;
   } else {
     if((p.dead || p.gone) && !far) h += `<p>${esc(cap(p.gone || 'мёртв'))}</p>`; if(v.look) h += `<p>${esc(cap(v.look))}</p>`; if(!p.named && p.met && !S.peek) h += '<p class="dim">Имени ты ещё не слышал.</p>'; if(p.met && !far) h += `<p><b>К тебе:</b> ${esc(low(attUi(p)))}</p>`; h += mem(false);
     if(p.met && !here && v.place) h += `<p class="dim">Последний раз: ${esc(v.place)}${ago ? ', ' + esc(ago) + ' назад' : ''}</p>`;
@@ -1710,7 +1748,7 @@ function worldHtml(){
   <h3>Указания ведущему</h3>${w.rules.length ? `<ul class="list rules">${w.rules.map((r, i) => ui.rule === r.x ? `<li><label class="f"><span class="sr">Указание</span><textarea id="rtext" rows="4">${esc(r.x)}</textarea></label><span class="mb"><button class="x" data-a="rulesave">Сохранить</button><button class="x" data-a="ruleno">Не менять</button></span></li>` : `<li${r.off ? ' class="off"' : ''}><span>${esc(r.x)}${r.off ? '<span class="dim small" style="display:block">Выключено, ведущий его не видит</span>' : ''}</span><span class="mb"><button class="x" data-a="ruleedit" data-i="${i}">Изменить</button><button class="x" data-a="ruleoff" data-i="${i}">${r.off ? 'Включить' : 'Выключить'}</button><button class="x" data-a="ruledel" data-i="${i}">Убрать</button></span></li>`).join('')}</ul>` : '<p class="dim">Напиши в игре «ГМ: …», и ведущий будет помнить это всегда. Спросить его вне сцены можно в скобках: ((вопрос)). Под его ответом есть кнопка «Запомнить насовсем».</p>'}
   ${S.peek ? `<h3 class="hid">Что происходит в мире</h3>${w.lines.map(l => `<p${l.closed ? ' class="dim"' : ''}><b>${esc(l.name)}${l.closed ? ' (закончено)' : ''}.</b> ${esc(l.x)}${l.next ? ' Дальше: ' + esc(l.next) : ''}</p>`).join('') || '<p class="dim">Пока ничего.</p>'}${w.queue.some(q => !q.done) ? '<h3 class="hid">Назревает</h3>' + w.queue.filter(q => !q.done).map(q => `<p>${esc((q.due > w.t ? 'Через ' + durRu(q.due - w.t) : 'Уже пора') + ': ' + q.x)}</p>`).join('') : ''}` : ''}<div style="height:16px"></div>${peekSw()}`;
 }
-const howHtml = () => `<p>Пиши, что делает и говорит герой, своими словами. Ведущий сам решит, что из этого вышло.</p><ul class="list"><li><span><b>Дальше</b> (пустая строка)<span class="dim small" style="display:block">Герой ждёт, сцену ведут люди вокруг.</span></span></li><li><span><b>((вопрос))</b><span class="dim small" style="display:block">Спросить ведущего вне игры или поправить факт. Просьбу на всю игру закрепи кнопкой «Запомнить насовсем».</span></span></li><li><span><b>ГМ: указание</b><span class="dim small" style="display:block">Он будет помнить это всегда. Список — в разделе «Мир».</span></span></li><li><span><b>ГМ: тайна: суть</b><span class="dim small" style="display:block">То, чего люди не знают и могут раскрыть по уликам.</span></span></li><li><span><b>Сплю сто лет</b><span class="dim small" style="display:block">Мир проживёт этот срок без тебя.</span></span></li><li><span><b>Нажми на сцену</b><span class="dim small" style="display:block">Другой ответ, отмена хода, разбор «Почему так», запомнить сцену. Прежний ответ не пропадёт: варианты листаются стрелками.</span></span></li><li><span><b>Контрольные точки</b><span class="dim small" style="display:block">Сохранить момент под своим именем и вернуться к нему. Они в «Летописи».</span></span></li></ul>`;
+const howHtml = () => `<p>Пиши, что делает и говорит герой, своими словами. Ведущий сам решит, что из этого вышло.</p><ul class="list"><li><span><b>Дальше</b> (пустая строка)<span class="dim small" style="display:block">Герой ждёт, сцену ведут люди вокруг.</span></span></li><li><span><b>((вопрос))</b><span class="dim small" style="display:block">Спросить ведущего вне игры или поправить факт. Просьбу на всю игру закрепи кнопкой «Запомнить насовсем».</span></span></li><li><span><b>ГМ: указание</b><span class="dim small" style="display:block">Он будет помнить это всегда. Список — в разделе «Мир».</span></span></li><li><span><b>ГМ: тайна: суть</b><span class="dim small" style="display:block">То, чего люди не знают и могут раскрыть по уликам.</span></span></li><li><span><b>Сплю сто лет</b><span class="dim small" style="display:block">Мир проживёт этот срок без тебя.</span></span></li><li><span><b>Нажми на сцену</b><span class="dim small" style="display:block">Другой ответ, возврат к любому ходу, разбор «Почему так», запомнить сцену. Прежний ответ не пропадёт: варианты листаются стрелками.</span></span></li><li><span><b>Контрольные точки</b><span class="dim small" style="display:block">Сохранить момент под своим именем и вернуться к нему. Они в «Летописи».</span></span></li></ul>`;
 const refName = r => r && r.m ? r.m : 'не выбрана';
 const modelRow = (slot, ref) => `<div class="f"><span>Модель</span><button class="in" style="text-align:left" data-a="pick" data-slot="${slot}">${esc(refName(ref))}<span class="dim small" style="display:block">${ref && conn(ref.c) ? esc(conn(ref.c).name) : 'Нажми, чтобы выбрать'}</span></button></div>`;
 const opt = (v, cur, t) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${t}</option>`;
@@ -1720,6 +1758,7 @@ function moreHtml(){
   <details class="fold" data-k="m0"><summary>Как играть</summary><div>${howHtml()}</div></details>
   <details class="fold" data-k="m1"><summary>Модель и связь</summary><div><label class="f"><span>Глубина размышления</span>${sel('effort', [['low', 'Слабая — советую'], ['', 'Как решит модель'], ['medium', 'Средняя'], ['high', 'Глубокая']])}<small>В проверках слабая писала почти так же хорошо, а ждать приходилось в 3–8 раз меньше. Кто этой настройки не понимает, просто её пропустит.</small></label>
     <div class="f"><span>Запасная модель</span><button class="in" style="text-align:left" data-a="pick" data-slot="fb">${esc(S.fb ? S.fb.m : 'Нет')}</button><small>Напишет ход, если основная откажется или не ответит.</small></div>${S.fb ? '<div class="row"><button class="btn" data-a="nofb">Убрать запасную</button></div>' : ''}
+    <div class="f"><span>Модель для жизни мира</span><button class="in" style="text-align:left" data-a="pick" data-slot="bg">${esc(o.bg ? o.bg.m : 'Та же, что пишет сцены')}</button><small>Придумывает, чем люди заняты без героя. Можно взять подешевле, но толковую: сцены потом строятся на её задумках.</small></div>${o.bg ? '<div class="row"><button class="btn" data-a="nobg">Вернуть основную</button></div>' : ''}
     <label class="f"><span>Повторы при сбое</span>${sel('tries', [0, 1, 2, 3, 5, 10].map(x => [x, x ? x : 'Не повторять']), 's')}</label><button class="btn" data-a="conns">Подключения и ключи</button></div></details>
   <details class="fold" data-k="m2"><summary>Ход игры</summary><div><label class="f"><span>Объём ответа</span>${sel('len', [['short', 'Сжато'], ['scene', 'Сколько нужно сцене'], ['rich', 'Подробно']])}</label>
     <label class="f"><span>Жизнь мира за кадром</span>${sel('step', [[0, 'Выключена'], [4, 'Каждые 4 хода'], [6, 'Каждые 6 ходов'], [10, 'Каждые 10 ходов']])}<small>Отдельный короткий запрос: люди без героя строят планы и действуют. Идёт, пока ты читаешь.</small></label>
@@ -1753,10 +1792,10 @@ function pickList(){
   h += hit.slice(0, 120).map(m => row(m, q ? goodNote(m) : '')).join(''); if(p.state) h += `<p class="dim" style="padding-top:10px">${esc(p.state)}</p>`; else if(hit.length > 120) h += '<p class="dim">Показаны первые 120. Уточни название.</p>'; return h;
 }
 async function loadList(){ const p = ui.pick, c = conn(p.c); if(!c || c.list && c.meta) return; p.state = 'Загружаю список моделей…'; try{ c.list = await listModels(c); p.state = c.list.length ? '' : 'Сервис не прислал список. Впиши название модели сам.'; save(); }catch(e){ p.state = 'Список получить не вышло, впиши название сам. ' + e.message; } if(ui.view === 'pick' && $('#plist')) $('#plist').innerHTML = pickList(); }
-function startPick(slot){ const cur = slot === 'fb' ? S.fb : slot === 'form' ? ui.form.model : G.model; ui.pick = {slot, c:cur && conn(cur.c) ? cur.c : S.conns[0] ? S.conns[0].id : '', q:'', state:''}; if(!S.conns.length){ ui.conn = newConn(); return showView('conn'); } showView('pick'); loadList(); }
+function startPick(slot){ const cur = slot === 'fb' ? S.fb : slot === 'bg' ? G.opt.bg || G.model : slot === 'form' ? ui.form.model : G.model; ui.pick = {slot, c:cur && conn(cur.c) ? cur.c : S.conns[0] ? S.conns[0].id : '', q:'', state:''}; if(!S.conns.length){ ui.conn = newConn(); return showView('conn'); } showView('pick'); loadList(); }
 function showView(v){ if(ui.form || !G || !G.turns.length) document.body.classList.remove('blank'); openSheet(ui.tab, v); }
 function leaveView(){ ui.view = ''; if(ui.form || !G || !G.turns.length){ closeSheet(); renderAll(); } else renderSheet(); }
-function setModel(m){ const p = ui.pick, ref = {c:p.c, m}; if(p.slot === 'fb') S.fb = ref; else { if(p.slot === 'form') ui.form.model = ref; else G.model = ref; S.last = ref; } S.recent = [ref].concat(S.recent.filter(r => !(r.c === ref.c && r.m === m))).slice(0, 8); save(); toast('Модель: ' + m); leaveView(); }
+function setModel(m){ const p = ui.pick, ref = {c:p.c, m}; if(p.slot === 'fb') S.fb = ref; else if(p.slot === 'bg') G.opt.bg = ref; else { if(p.slot === 'form') ui.form.model = ref; else G.model = ref; S.last = ref; } S.recent = [ref].concat(S.recent.filter(r => !(r.c === ref.c && r.m === m))).slice(0, 8); save(); toast((p.slot === 'bg' ? 'Жизнь мира ведёт ' : 'Модель: ') + m); leaveView(); }
 
 /* ---------- Действия ---------- */
 async function openGame(id){ const g = await store.get('g.' + id); if(!g){ toast('Эта игра не найдена'); S.games = S.games.filter(x => x.id !== id); save(); renderAll(); return; } if(busy && ctl) ctl.abort(); stopStep(); live = null; G = fixGame(g); if(!G.model || !conn(G.model.c)) G.model = S.last; S.cur = id; ui.form = null; ui.more = SHOW; ui.sel = ui.why = ui.edit = ui.per = ''; ui.heroEdit = false; ui.rule = null; ui.leap = null; $('#ask').innerHTML = ''; closeSheet(); renderAll(); renderSheet(); pageSize(); const l = G.turns[G.turns.length - 1]; if(l){ const e = $('#t-' + l.id); if(e) $('#read').scrollTop = e.offsetTop - 4; } save(); }
@@ -1778,13 +1817,15 @@ const ACT = {
   async csave(b){ const c = readConn(), m = c.model.trim(); if(!c.url) return cstate('Впиши адрес API.'); if(!m) return cstate('Впиши название модели или выбери её из списка.'); b.disabled = true; cstate('Проверяю: один короткий запрос…'); const t0 = Date.now();
     try{ await call(Object.assign({}, c, {drop:{}}), 'Отвечай по-русски.', [{role:'user', content:'Ответь одним словом: готово'}], {tries:0}); toast('Связь есть, ответ за ' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + ' с'); keepConn(c, m); }catch(e){ b.disabled = false; cstate(e.message); if(!$('[data-a=cforce]')) b.insertAdjacentHTML('afterend', '<div class="row"><button class="btn" data-a="cforce">Сохранить без проверки</button></div>'); } },
   cforce(){ const c = readConn(); keepConn(c, c.model.trim()); },
-  pick(b){ startPick(b.dataset.slot); }, pickm(b){ setModel(b.dataset.m); }, nofb(){ S.fb = null; save(); renderSheet(); }, model(){ startPick('game'); }, notes(){ openSheet('world'); },
+  pick(b){ startPick(b.dataset.slot); }, pickm(b){ setModel(b.dataset.m); }, nofb(){ S.fb = null; save(); renderSheet(); }, nobg(){ G.opt.bg = null; save(); renderSheet(); }, model(){ startPick('game'); }, notes(){ openSheet('world'); },
   older(){ const r = $('#read'), h = r.scrollHeight; ui.more += SHOW; renderAll(); r.scrollTop += r.scrollHeight - h; }, flush(){ if(live){ live.shown = 1e9; tick(); } },
   sel(b){ if(getSelection().toString()) return; const id = b.dataset.id, was = ui.sel; ui.sel = was === id ? '' : id; if(ui.sel !== ui.why) ui.why = ''; for(const x of [was, id]){ const t = G.turns.find(y => y.id === x); if(t) renderTurn(t); } },
   why(b){ ui.why = ui.why === b.dataset.id ? '' : b.dataset.id; renderTurn(G.turns.find(t => t.id === b.dataset.id)); },
   again(){ const t = G.turns[G.turns.length - 1]; if(!busy && t.err){ const a = G.alts; rewind(G, t.n); G.alts = a; dropErr(t); play(t.kind, t.u, null, t.leap, t.aged); } }, takeback(){ const t = G.turns[G.turns.length - 1]; if(t.err){ rewind(G, t.n); dropErr(t); if(t.kind !== 'leap') putBack(t.u); $('#inp').focus(); save(); } },
-  regen(){ if(busy) return; const t = G.turns[G.turns.length - 1]; if(!rewindKeep(G)) return toast('Этот ход уже не переиграть'); ui.sel = ui.why = ''; dropErr(t); play(t.kind, t.u, null, t.leap, t.aged); }, cont(){ const t = G.turns[G.turns.length - 1]; if(!busy && t.cut){ stopStep(); play(t.kind, t.u, t); } },
-  back(b){ if(busy) return; const t = G.turns.find(x => x.id === b.dataset.id), last = t.n === G.turns.length - 1; if(!last && !confirm('Вернуться к моменту перед этим ходом? Всё, что было после, исчезнет.')) return; if(rewind(G, t.n)){ ui.sel = ui.why = ''; renderAll(); pageSize(); renderSheet(true); if(t.kind === '' || t.kind === 'ooc') putBack(t.u); const l = G.turns[G.turns.length - 1]; if(l) toTop(l); save(); } },
+  async regen(){ if(busy) return; const g = G, t = g.turns[g.turns.length - 1]; if(!g.snaps.some(s => s.n === t.n)){ await bringSnap(g, t.n); if(busy || G !== g || lastOf(g) !== t) return; } if(!rewindKeep(G)) return toast('Этот ход уже не переиграть'); ui.sel = ui.why = ''; dropErr(t); play(t.kind, t.u, null, t.leap, t.aged); }, cont(){ const t = G.turns[G.turns.length - 1]; if(!busy && t.cut){ stopStep(); play(t.kind, t.u, t); } },
+  async back(b){ if(busy) return; const g = G, t = g.turns.find(x => x.id === b.dataset.id), len = g.turns.length, last = t.n === len - 1; if(!last && !confirm('Вернуться к моменту перед этим ходом? Нынешний момент сохранится в «Летописи», в контрольных точках.')) return;
+    if(!last) try{ await addMark(g, 'Перед возвратом' + (g.w.place ? ': ' + g.w.place : ''), true); }catch(e){ if(!confirm('Сохранить нынешний момент не вышло. Всё равно вернуться? Всё, что было после, исчезнет.')) return; }
+    if(!await bringSnap(g, t.n)) return toast('Снимок этого хода не найден'); if(busy || G !== g || g.turns.length !== len) return; if(rewind(G, t.n)){ ui.sel = ui.why = ''; renderAll(); pageSize(); renderSheet(true); if(t.kind === '' || t.kind === 'ooc') putBack(t.u); const l = G.turns[G.turns.length - 1]; if(l) toTop(l); save(); } },
   alt(b){ if(!busy) showAlt(G, G.alts.i + +b.dataset.d); }, altback(){ if(!busy) showAlt(G, G.alts.list.length - 1); },
   keep(b){ const t = G.turns.find(x => x.id === b.dataset.id); keepRule(G, t); if(ui.sel === t.id) ui.sel = ''; renderTurn(t); renderSheet(true); save(); toast('Ведущий будет помнить это всегда'); }, nokeep(b){ const t = G.turns.find(x => x.id === b.dataset.id); t.keep = -1; renderTurn(t); save(); },
   ruleedit(b){ ui.rule = G.w.rules[+b.dataset.i].x; renderSheet(true); const e = $('#rtext'); if(e) e.focus(); }, ruleno(){ ui.rule = null; renderSheet(); }, rulesave(){ const v = one($('#rtext').value), was = ui.rule; ui.rule = null; if(v) ruleEach(G, was, r => (r.x = v, r)); save(); renderSheet(); toast('Указание сохранено'); },
@@ -1802,11 +1843,11 @@ const ACT = {
   factdel(b){ G.w[b.dataset.k].splice(+b.dataset.i, 1); save(); renderSheet(true); }, secdel(b){ G.w.secrets = G.w.secrets.filter(s => s.id !== b.dataset.id); save(); renderSheet(true); },
   heroedit(){ ui.heroEdit = true; renderSheet(); $('#sbody').scrollTop = 0; }, herono(){ ui.heroEdit = false; renderSheet(); }, edithero(){ document.body.classList.remove('blank'); ui.heroEdit = true; openSheet('hero'); },
   person(b){ openSheet('people'); const d = document.querySelector(`details[data-k="p-${b.dataset.id}"]`); if(d){ d.open = true; $('#sbody').scrollTop = Math.max(0, d.offsetTop - $('#sbody').offsetTop - 8); } },
-  pedit(b){ const p = G.w.people.find(x => x.id === b.dataset.id); ui.per = p.id; ui.perName = p.name; renderSheet(true); }, pdone(b){ const p = G.w.people.find(x => x.id === b.dataset.id), was = ui.perName; ui.per = ''; if(p){ p.name = one(p.name) || was; if(was && p.name !== was){ p.aka = [was].concat(p.aka.filter(a => a !== was && a !== p.name)).slice(0, 3); for(const s of G.w.secrets){ s.who = s.who.map(n => n === was ? p.name : n); for(const c of s.clues) if(c.who === was) c.who = p.name; } } } save(); renderSheet(); toast('Сохранено'); },
+  pedit(b){ const p = G.w.people.find(x => x.id === b.dataset.id); ui.per = p.id; ui.perName = p.name; renderSheet(true); }, palive(b){ const p = G.w.people.find(x => x.id === b.dataset.id); p.dead = false; p.gone = ''; save(); renderSheet(); toast('Снова среди живых'); }, pdone(b){ const p = G.w.people.find(x => x.id === b.dataset.id), was = ui.perName; ui.per = ''; if(p){ p.name = one(p.name) || was; if(was && p.name !== was){ p.aka = [was].concat(p.aka.filter(a => a !== was && a !== p.name)).slice(0, 3); for(const s of G.w.secrets){ s.who = s.who.map(n => n === was ? p.name : n); for(const c of s.clues) if(c.who === was) c.who = p.name; } } } save(); renderSheet(); toast('Сохранено'); },
   memdel(b){ const p = G.w.people.find(x => x.id === b.dataset.id); p.mem.splice(+b.dataset.i, 1); p.why = p.mem.length ? p.mem[p.mem.length - 1].x : ''; save(); renderSheet(true); },
   leapgo(){ if(busy) return toast('Дождись ответа или останови его'); const d = parseDur(($('#lpt').value || '').trim(), G.w.t); if(!d || d < DAY) return toast('Впиши срок, например: 3 месяца или 10 лет'); const how = one($('#lph').value); if(!wide()) closeSheet(); play('leap', how, null, d); },
   leapyes(){ const l = ui.leap; hideLeap(); if(l && !busy) play('leap', l.t, null, l.d); }, leapno(){ const l = ui.leap; hideLeap(); if(l && !busy) send(l.t, true); },
-  herosave(){ const h = G.w.hero, wasN = h.name, v = f => $(`[data-h=${f}]`).value.trim(), L = f => v(f).split('\n').map(one).filter(Boolean); for(const f of ['name', 'who', 'look', 'nature', 'past', 'money', 'state']) h[f] = v(f); h.skills = L('skills').map(x => { const [n, r] = headTail(x); return {name:n, rank:r}; }); h.items = L('items'); h.facts = L('facts').map(x => ({x, tn:G.turns.length})); if(wasN && h.name && !isHero({hero:{name:h.name}}, wasN)) h.old = [wasN].concat(h.old.filter(n => n !== wasN && n !== h.name)).slice(0, 3); h.old = h.old.filter(n => n !== h.name); ui.heroEdit = false; save(); if(!G.turns.length) renderAll(); renderSheet(); toast('Герой сохранён'); }
+  herosave(){ const h = G.w.hero, old = Object.assign({}, h), wasN = h.name, v = f => $(`[data-h=${f}]`).value.trim(), L = f => v(f).split('\n').map(one).filter(Boolean); for(const f of ['name', 'who', 'look', 'nature', 'past', 'money', 'state']) h[f] = v(f); h.skills = L('skills').map(x => { const [n, r] = headTail(x); return {name:n, rank:r}; }); h.items = L('items'); for(const w of worldsOf(G)) if(w !== G.w) for(const f of ['name', 'who', 'look', 'nature', 'past']) if(w.hero[f] === old[f]) w.hero[f] = h[f]; h.facts = L('facts').map(x => ({x, tn:G.turns.length})); if(wasN && h.name && !isHero({hero:{name:h.name}}, wasN)) h.old = [wasN].concat(h.old.filter(n => n !== wasN && n !== h.name)).slice(0, 3); h.old = h.old.filter(n => n !== h.name); ui.heroEdit = false; save(); if(!G.turns.length) renderAll(); renderSheet(); toast('Герой сохранён'); }
 };
 async function copyText(t){ try{ await navigator.clipboard.writeText(t); }catch(e){ const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); } toast('Скопировано'); }
 const dropErr = t => { const e = $('#t-' + t.id); if(e){ const p = e.previousElementSibling; if(p && p.classList.contains('gap')) p.remove(); e.remove(); } };
@@ -1818,7 +1859,7 @@ function keepConn(c, m){ const url = normUrl(c.url), svc = SERVICES.find(s => s[
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if(b && ACT[b.dataset.a]){ e.stopPropagation(); ACT[b.dataset.a](b); return; } const t = e.target.closest('#tabs button'); if(t){ if(ui.open && ui.tab === t.dataset.t && !ui.view && !wide()) closeSheet(); else { ui.heroEdit = false; ui.per = ''; openSheet(t.dataset.t); } } });
 document.addEventListener('input', e => { const el = e.target, d = el.dataset; if(el.id === 'inp'){ if(ui.leap){ ui.leap = null; $('#ask').innerHTML = ''; } grow(); barUi(); draft(); return; } if(el.id === 'pq'){ ui.pick.q = el.value; $('#plist').innerHTML = pickList(); return; } if(d.n && ui.form) ui.form[d.n] = el.value; if(d.c === 'model' && ui.conn && ui.conn.list) drawCList();
-  if(!G) return; if(d.w) G.w[d.w] = el.value; else if(d.src) G.src[d.src] = el.value; else if(d.g){ G[d.g] = el.value || 'Игра'; } else if(d.p){ const p = G.w.people.find(x => x.id === d.p); if(p) p[d.f] = el.type === 'number' ? clamp(+el.value || 0, -100, 100) : el.value; } else return; save(); });
+  if(!G) return; if(d.w){ const was = G.w[d.w]; for(const w of worldsOf(G)) if(w[d.w] === was) w[d.w] = el.value; } else if(d.src) G.src[d.src] = el.value; else if(d.g){ G[d.g] = el.value || 'Игра'; } else if(d.p){ const p = G.w.people.find(x => x.id === d.p); if(p){ const was = p[d.f], v = el.type === 'number' ? clamp(+el.value || 0, -100, 100) : el.value; if(el.type !== 'number' && d.f !== 'name') for(const w of worldsOf(G)){ const q = w.people.find(x => x.id === d.p); if(q && q[d.f] === was) q[d.f] = v; } p[d.f] = v; } } else return; save(); });
 document.addEventListener('change', e => { const el = e.target, d = el.dataset; if(d.c === 'svc'){ const s = SERVICES[+el.value]; $('[data-c=url]').value = s[1]; $('#svchint').textContent = s[2]; ui.conn.list = null; $('#clistbox').innerHTML = ''; return; } if(d.k2 === 'pc'){ ui.pick.c = el.value; ui.pick.state = ''; renderSheet(); loadList(); return; }
   if(d.s){ S[d.s] = el.type === 'checkbox' ? el.checked : /^(size|tries)$/.test(d.s) ? +el.value : el.value; lightUi(); save(); if(d.s === 'peek') renderSheet(true) || (() => { el.blur(); renderSheet(true); })(); } if(d.o && G){ G.opt[d.o] = el.type === 'checkbox' ? el.checked : /^(step|win)$/.test(d.o) ? +el.value : el.value; save(); } });
 const draft = debounce(() => { if(G){ S.draft = {id:G.id, t:$('#inp').value}; save(); } }, 600);
