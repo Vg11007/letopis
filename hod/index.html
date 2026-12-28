@@ -466,6 +466,24 @@ body.blank #col,#col:has(>.hello){padding:0;max-width:none;min-height:100%}
 .rules li .f{margin:0}.rules li.off>span:first-child{color:var(--muted)}
 .list li>.mb{display:flex;flex-wrap:wrap;gap:7px;text-align:left}
 .marks{margin-top:14px}.marks b{font-weight:700}
+/* Главы, эхо, чтение книгой, связи между людьми */
+.chap{border-top:1px solid var(--line)}.chap>summary{display:flex;align-items:center;min-height:52px;padding:9px 0;cursor:pointer;list-style:none}
+.chap>summary::-webkit-details-marker{display:none}.chap>summary b{display:block;font:700 16px/1.35 var(--book)}.chap>summary .dim{display:block;margin-top:2px}
+.chap[open]>summary b{color:var(--acc)}.chap>div{padding:2px 0 14px}
+.echo{font:400 max(16px,calc(var(--size) - 1px))/1.65 var(--book)}.echo h4{font:700 14px/1.4 var(--ui);color:var(--acc);margin:18px 0 8px}.echo h4:first-child{margin-top:4px}.echo p{margin:0 0 .8em}
+.bond li{border-left-color:var(--acc)}
+#book{position:fixed;inset:0;z-index:55;display:none;flex-direction:column;background:var(--bg);color:var(--text);outline:0}
+#book.on{display:flex}
+#bbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+#bbar button{min-height:44px}
+#bbody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.bk{max-width:660px;margin:0 auto;padding:34px 20px calc(40px + env(safe-area-inset-bottom))}
+.bk .bh{margin:0;text-align:center;color:var(--muted);font:700 14px/1.4 var(--ui)}
+.bk h2{margin:8px 0 6px;text-align:center;font:700 clamp(28px,8vw,40px)/1.18 var(--display);text-wrap:balance;overflow-wrap:anywhere}
+.bk>.dim{text-align:center;margin:0 0 20px}
+.bk .scene{margin:0 0 1.5em}.bk .move{margin:0 0 14px}.bk .row{margin-top:30px}
+.fold[data-k] .chap>summary::before{display:none}.chap[open]>summary::after{transform:rotate(270deg)}
+.fold[data-k=echo]{--glyph:var(--i-sun)}.fold[data-k=marks]{--glyph:var(--i-games)}
 /* Небо: собирает sky.py */
 [data-light=night]{--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1774' height='887' viewBox='0 0 1774 887' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%230a0f26'/%3E%3Cstop offset='.45' stop-color='%23161d47'/%3E%3Cstop offset='.9' stop-color='%23343b78'/%3E%3C/linearGradient%3E%3CradialGradient id='h'%3E%3Cstop stop-color='%23aab8ff' stop-opacity='.75'/%3E%3Cstop offset='.35' stop-color='%23aab8ff' stop-opacity='.24'/%3E%3Cstop offset='1' stop-color='%23aab8ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1774' height='887' fill='url(%23s)'/%3E%3Ccircle cx='574' cy='83' r='1.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='951' cy='201' r='0.9' fill='%23fff' opacity='0.63'/%3E%3Ccircle cx='67' cy='238' r='0.9' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='753' cy='455' r='1.0' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='1113' cy='521' r='1.7' fill='%23fff' opacity='0.56'/%3E%3Ccircle cx='1732' cy='26' r='2.1' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='256' cy='65' r='1.3' fill='%23fff' opacity='0.83'/%3E%3Ccircle cx='321' cy='320' r='1.8' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='972' cy='35' r='0.9' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='557' cy='322' r='1.5' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='1409' cy='384' r='1.2' fill='%23fff' opacity='0.67'/%3E%3Ccircle cx='932' cy='481' r='1.9' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='1739' cy='65' r='1.4' fill='%23fff' opacity='0.79'/%3E%3Ccircle cx='270' cy='269' r='0.8' fill='%23fff' opacity='0.73'/%3E%3Ccircle cx='1356' cy='315' r='2.1' fill='%23fff' opacity='0.50'/%3E%3Ccircle cx='1490' cy='520' r='1.5' fill='%23fff' opacity='0.73'/%3E%3Ccircle cx='108' cy='386' r='1.8' fill='%23fff' opacity='0.95'/%3E%3Ccircle cx='1458' cy='157' r='1.4' fill='%23fff' opacity='0.73'/%3E%3Ccircle cx='40' cy='254' r='1.0' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='105' cy='422' r='1.0' fill='%23fff' opacity='0.46'/%3E%3Ccircle cx='694' cy='479' r='0.9' fill='%23fff' opacity='0.59'/%3E%3Ccircle cx='975' cy='486' r='2.1' fill='%23fff' opacity='0.86'/%3E%3Ccircle cx='494' cy='228' r='1.3' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='1699' cy='83' r='1.1' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='414' cy='267' r='1.7' fill='%23fff' opacity='0.47'/%3E%3Ccircle cx='7' cy='230' r='1.4' fill='%23fff' opacity='0.67'/%3E%3Ccircle cx='1691' cy='380' r='1.6' fill='%23fff' opacity='0.70'/%3E%3Ccircle cx='1200' cy='30' r='2.2' fill='%23fff' opacity='0.81'/%3E%3Ccircle cx='1551' cy='439' r='1.4' fill='%23fff' opacity='0.56'/%3E%3Ccircle cx='184' cy='349' r='0.9' fill='%23fff' opacity='0.34'/%3E%3Ccircle cx='370' cy='89' r='1.3' fill='%23fff' opacity='0.33'/%3E%3Ccircle cx='0' cy='83' r='0.9' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='45' cy='481' r='1.7' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='448' cy='191' r='1.3' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='1506' cy='546' r='1.5' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='152' cy='56' r='1.3' fill='%23fff' opacity='0.47'/%3E%3Ccircle cx='1470' cy='89' r='0.8' fill='%23fff' opacity='0.92'/%3E%3Ccircle cx='937' cy='81' r='1.6' fill='%23fff' opacity='0.32'/%3E%3Ccircle cx='937' cy='538' r='2.1' fill='%23fff' opacity='0.75'/%3E%3Ccircle cx='463' cy='202' r='1.0' fill='%23fff' opacity='0.80'/%3E%3Ccircle cx='945' cy='428' r='1.3' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='1440' cy='542' r='2.1' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='1452' cy='407' r='1.1' fill='%23fff' opacity='0.64'/%3E%3Ccircle cx='631' cy='16' r='0.8' fill='%23fff' opacity='0.48'/%3E%3Ccircle cx='460' cy='381' r='2.3' fill='%23fff' opacity='0.59'/%3E%3Ccircle cx='1662' cy='543' r='2.3' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='391' cy='125' r='1.1' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='1107' cy='495' r='2.1' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='1158' cy='440' r='0.9' fill='%23fff' opacity='0.73'/%3E%3Ccircle cx='1614' cy='430' r='2.0' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='317' cy='434' r='1.3' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='1724' cy='218' r='1.4' fill='%23fff' opacity='0.92'/%3E%3Ccircle cx='1286' cy='93' r='1.0' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='1605' cy='444' r='1.0' fill='%23fff' opacity='0.84'/%3E%3Ccircle cx='1739' cy='361' r='1.3' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='232' cy='8' r='2.3' fill='%23fff' opacity='0.72'/%3E%3Ccircle cx='934' cy='513' r='1.5' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='1466' cy='116' r='1.2' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='427' cy='323' r='1.2' fill='%23fff' opacity='0.57'/%3E%3Ccircle cx='233' cy='500' r='1.3' fill='%23fff' opacity='0.60'/%3E%3Ccircle cx='1035' cy='497' r='1.4' fill='%23fff' opacity='0.90'/%3E%3Ccircle cx='890' cy='292' r='1.6' fill='%23fff' opacity='0.31'/%3E%3Ccircle cx='781' cy='101' r='0.8' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='306' cy='260' r='1.9' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='578' cy='285' r='1.6' fill='%23fff' opacity='0.81'/%3E%3Ccircle cx='188' cy='308' r='1.2' fill='%23fff' opacity='0.48'/%3E%3Ccircle cx='1370' cy='279' r='1.7' fill='%23fff' opacity='0.79'/%3E%3Ccircle cx='1135' cy='300' r='390' fill='url(%23h)'/%3E%3Cg fill='none' stroke='%23c4ceff' stroke-width='1.7'%3E%3Ccircle cx='1135' cy='300' r='116' opacity='0.45'/%3E%3Ccircle cx='1135' cy='300' r='162' opacity='0.40' stroke-dasharray='2 9'/%3E%3Ccircle cx='1135' cy='300' r='217' opacity='0.35'/%3E%3Ccircle cx='1135' cy='300' r='279' opacity='0.30'/%3E%3Ccircle cx='1135' cy='300' r='350' opacity='0.25' stroke-dasharray='2 9'/%3E%3Ccircle cx='1135' cy='300' r='429' opacity='0.20'/%3E%3Ccircle cx='1135' cy='300' r='516' opacity='0.15'/%3E%3Ccircle cx='1135' cy='300' r='611' opacity='0.10' stroke-dasharray='2 9'/%3E%3Ccircle cx='1135' cy='300' r='714' opacity='0.05'/%3E%3C/g%3E%3Cmask id='m'%3E%3Ccircle cx='1135' cy='300' r='78' fill='%23fff'/%3E%3Ccircle cx='1168' cy='284' r='67' fill='%23000'/%3E%3C/mask%3E%3Ccircle cx='1135' cy='300' r='78' fill='%23eef0ff' mask='url(%23m)'/%3E%3Cpath d='M-296 581C-148 581 -148 590 0 590C148 590 148 624 296 624C444 624 444 582 591 582C739 582 739 586 887 586C1035 586 1035 593 1183 593C1330 593 1331 556 1478 556C1626 556 1626 586 1774 586C1922 586 1922 597 2070 597V887H-296Z' fill='%23262d62'/%3E%3Cpath d='M-296 581C-148 581 -148 590 0 590C148 590 148 624 296 624C444 624 444 582 591 582C739 582 739 586 887 586C1035 586 1035 593 1183 593C1330 593 1331 556 1478 556C1626 556 1626 586 1774 586C1922 586 1922 597 2070 597V887H-296Z' fill='none' stroke='%23c4ceff' stroke-width='1.6' opacity='0.34'/%3E%3Cpath d='M-296 671C-148 671 -148 685 0 685C148 685 148 686 296 686C444 686 444 645 591 645C739 645 739 634 887 634C1035 634 1035 663 1183 663C1330 663 1331 655 1478 655C1626 655 1626 697 1774 697C1922 697 1922 687 2070 687V887H-296Z' fill='%231a2049'/%3E%3Cpath d='M-296 671C-148 671 -148 685 0 685C148 685 148 686 296 686C444 686 444 645 591 645C739 645 739 634 887 634C1035 634 1035 663 1183 663C1330 663 1331 655 1478 655C1626 655 1626 697 1774 697C1922 697 1922 687 2070 687V887H-296Z' fill='none' stroke='%23c4ceff' stroke-width='1.6' opacity='0.25'/%3E%3Cpath d='M-296 745C-148 745 -148 772 0 772C148 772 148 772 296 772C444 772 444 783 591 783C739 783 739 740 887 740C1035 740 1035 743 1183 743C1330 743 1331 737 1478 737C1626 737 1626 742 1774 742C1922 742 1922 775 2070 775V887H-296Z' fill='%23101533'/%3E%3Cpath d='M-296 745C-148 745 -148 772 0 772C148 772 148 772 296 772C444 772 444 783 591 783C739 783 739 740 887 740C1035 740 1035 743 1183 743C1330 743 1331 737 1478 737C1626 737 1626 742 1774 742C1922 742 1922 775 2070 775V887H-296Z' fill='none' stroke='%23c4ceff' stroke-width='1.6' opacity='0.16'/%3E%3C/svg%3E");--band:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='160' viewBox='0 0 900 160' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%230a0f26'/%3E%3Cstop offset='.45' stop-color='%23161d47'/%3E%3Cstop offset='.9' stop-color='%23343b78'/%3E%3C/linearGradient%3E%3CradialGradient id='h'%3E%3Cstop stop-color='%23aab8ff' stop-opacity='.75'/%3E%3Cstop offset='.35' stop-color='%23aab8ff' stop-opacity='.24'/%3E%3Cstop offset='1' stop-color='%23aab8ff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='900' height='160' fill='url(%23s)'/%3E%3Ccircle cx='291' cy='15' r='0.9' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='482' cy='36' r='0.4' fill='%23fff' opacity='0.63'/%3E%3Ccircle cx='34' cy='43' r='0.4' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='382' cy='82' r='0.5' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='565' cy='94' r='0.8' fill='%23fff' opacity='0.56'/%3E%3Ccircle cx='879' cy='5' r='1.0' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='130' cy='12' r='0.6' fill='%23fff' opacity='0.83'/%3E%3Ccircle cx='163' cy='58' r='0.9' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='493' cy='6' r='0.4' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='612' cy='42' r='0.6' fill='%23fff' opacity='0.68'/%3E%3Ccircle cx='408' cy='30' r='1.0' fill='%23fff' opacity='0.75'/%3E%3Ccircle cx='220' cy='57' r='0.8' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='657' cy='29' r='1.1' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='376' cy='75' r='0.5' fill='%23fff' opacity='0.62'/%3E%3Ccircle cx='35' cy='66' r='1.0' fill='%23fff' opacity='0.67'/%3E%3Ccircle cx='626' cy='59' r='0.8' fill='%23fff' opacity='0.60'/%3E%3Ccircle cx='427' cy='66' r='0.4' fill='%23fff' opacity='0.76'/%3E%3Ccircle cx='582' cy='99' r='1.0' fill='%23fff' opacity='0.48'/%3E%3Ccircle cx='347' cy='66' r='0.4' fill='%23fff' opacity='0.60'/%3E%3Ccircle cx='151' cy='12' r='0.4' fill='%23fff' opacity='0.80'/%3E%3Ccircle cx='116' cy='25' r='0.7' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='73' cy='45' r='0.8' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='737' cy='86' r='0.6' fill='%23fff' opacity='0.57'/%3E%3Ccircle cx='323' cy='88' r='1.1' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='159' cy='23' r='0.6' fill='%23fff' opacity='0.62'/%3E%3Ccircle cx='530' cy='26' r='0.4' fill='%23fff' opacity='0.57'/%3E%3Ccircle cx='332' cy='56' r='1.1' fill='%23fff' opacity='0.75'/%3E%3Ccircle cx='464' cy='61' r='0.9' fill='%23fff' opacity='0.34'/%3E%3Ccircle cx='810' cy='77' r='1.1' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='353' cy='40' r='0.5' fill='%23fff' opacity='0.71'/%3E%3Ccircle cx='56' cy='7' r='0.5' fill='%23fff' opacity='0.41'/%3E%3Ccircle cx='306' cy='5' r='0.4' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='91' cy='36' r='0.4' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='553' cy='15' r='0.6' fill='%23fff' opacity='0.53'/%3E%3Ccircle cx='328' cy='12' r='1.0' fill='%23fff' opacity='0.95'/%3E%3Ccircle cx='419' cy='48' r='0.5' fill='%23fff' opacity='0.37'/%3E%3Ccircle cx='308' cy='26' r='1.0' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='21' cy='94' r='0.8' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='489' cy='3' r='0.8' fill='%23fff' opacity='0.94'/%3E%3Ccircle cx='235' cy='36' r='0.5' fill='%23fff' opacity='0.80'/%3E%3Ccircle cx='479' cy='77' r='0.6' fill='%23fff' opacity='0.44'/%3E%3Ccircle cx='730' cy='98' r='1.0' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='204' cy='51' r='0.7' fill='%23fff' opacity='0.32'/%3E%3Ccircle cx='25' cy='28' r='0.6' fill='%23fff' opacity='0.75'/%3E%3Ccircle cx='861' cy='44' r='1.1' fill='%23fff' opacity='0.94'/%3E%3Ccircle cx='860' cy='36' r='0.6' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='177' cy='20' r='0.9' fill='%23fff' opacity='0.89'/%3E%3Ccircle cx='588' cy='79' r='0.5' fill='%23fff' opacity='0.73'/%3E%3Ccircle cx='819' cy='78' r='1.0' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='161' cy='78' r='0.6' fill='%23fff' opacity='0.82'/%3E%3Ccircle cx='874' cy='39' r='0.7' fill='%23fff' opacity='0.92'/%3E%3Ccircle cx='652' cy='17' r='0.5' fill='%23fff' opacity='0.40'/%3E%3Ccircle cx='814' cy='80' r='0.5' fill='%23fff' opacity='0.84'/%3E%3Ccircle cx='882' cy='65' r='0.7' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='118' cy='1' r='1.1' fill='%23fff' opacity='0.72'/%3E%3Ccircle cx='474' cy='93' r='0.7' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='227' cy='29' r='0.6' fill='%23fff' opacity='0.68'/%3E%3Ccircle cx='233' cy='42' r='0.5' fill='%23fff' opacity='0.89'/%3E%3Ccircle cx='318' cy='45' r='0.8' fill='%23fff' opacity='0.89'/%3E%3Ccircle cx='379' cy='91' r='0.8' fill='%23fff' opacity='0.65'/%3E%3Ccircle cx='471' cy='2' r='0.7' fill='%23fff' opacity='0.42'/%3E%3Ccircle cx='4' cy='79' r='0.5' fill='%23fff' opacity='0.61'/%3E%3Ccircle cx='653' cy='55' r='0.6' fill='%23fff' opacity='0.64'/%3E%3Ccircle cx='500' cy='78' r='0.5' fill='%23fff' opacity='0.66'/%3E%3Ccircle cx='768' cy='52' r='130' fill='url(%23h)'/%3E%3Cg fill='none' stroke='%23c4ceff' stroke-width='1.0'%3E%3Ccircle cx='768' cy='52' r='41' opacity='0.43'/%3E%3Ccircle cx='768' cy='52' r='58' opacity='0.36' stroke-dasharray='2 9'/%3E%3Ccircle cx='768' cy='52' r='79' opacity='0.29'/%3E%3Ccircle cx='768' cy='52' r='103' opacity='0.21'/%3E%3Ccircle cx='768' cy='52' r='130' opacity='0.14' stroke-dasharray='2 9'/%3E%3Ccircle cx='768' cy='52' r='160' opacity='0.07'/%3E%3C/g%3E%3Cmask id='m'%3E%3Ccircle cx='768' cy='52' r='26' fill='%23fff'/%3E%3Ccircle cx='779' cy='47' r='22' fill='%23000'/%3E%3C/mask%3E%3Ccircle cx='768' cy='52' r='26' fill='%23eef0ff' mask='url(%23m)'/%3E%3Cpath d='M-150 103C-75 103 -75 106 0 106C75 106 75 115 150 115C225 115 225 103 300 103C375 103 375 104 450 104C525 104 525 106 600 106C675 106 675 96 750 96C825 96 825 104 900 104C975 104 975 107 1050 107V160H-150Z' fill='%23262d62'/%3E%3Cpath d='M-150 103C-75 103 -75 106 0 106C75 106 75 115 150 115C225 115 225 103 300 103C375 103 375 104 450 104C525 104 525 106 600 106C675 106 675 96 750 96C825 96 825 104 900 104C975 104 975 107 1050 107V160H-150Z' fill='none' stroke='%23c4ceff' stroke-width='1.0' opacity='0.34'/%3E%3Cpath d='M-150 120C-75 120 -75 124 0 124C75 124 75 124 150 124C225 124 225 112 300 112C375 112 375 109 450 109C525 109 525 117 600 117C675 117 675 115 750 115C825 115 825 127 900 127C975 127 975 124 1050 124V160H-150Z' fill='%231a2049'/%3E%3Cpath d='M-150 120C-75 120 -75 124 0 124C75 124 75 124 150 124C225 124 225 112 300 112C375 112 375 109 450 109C525 109 525 117 600 117C675 117 675 115 750 115C825 115 825 127 900 127C975 127 975 124 1050 124V160H-150Z' fill='none' stroke='%23c4ceff' stroke-width='1.0' opacity='0.25'/%3E%3Cpath d='M-150 132C-75 132 -75 140 0 140C75 140 75 140 150 140C225 140 225 143 300 143C375 143 375 131 450 131C525 131 525 132 600 132C675 132 675 130 750 130C825 130 825 131 900 131C975 131 975 141 1050 141V160H-150Z' fill='%23101533'/%3E%3Cpath d='M-150 132C-75 132 -75 140 0 140C75 140 75 140 150 140C225 140 225 143 300 143C375 143 375 131 450 131C525 131 525 132 600 132C675 132 675 130 750 130C825 130 825 131 900 131C975 131 975 141 1050 141V160H-150Z' fill='none' stroke='%23c4ceff' stroke-width='1.0' opacity='0.16'/%3E%3C/svg%3E")}
 [data-light=dawn]{--art:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1774' height='887' viewBox='0 0 1774 887' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%232b2350'/%3E%3Cstop offset='.45' stop-color='%238a4c7c'/%3E%3Cstop offset='.9' stop-color='%23ffb691'/%3E%3C/linearGradient%3E%3CradialGradient id='h'%3E%3Cstop stop-color='%23ffc6a0' stop-opacity='.75'/%3E%3Cstop offset='.35' stop-color='%23ffc6a0' stop-opacity='.24'/%3E%3Cstop offset='1' stop-color='%23ffc6a0' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='1774' height='887' fill='url(%23s)'/%3E%3Ccircle cx='574' cy='83' r='1.8' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='951' cy='201' r='0.9' fill='%23fff' opacity='0.63'/%3E%3Ccircle cx='67' cy='238' r='0.9' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='753' cy='455' r='1.0' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='1024' cy='218' r='2.3' fill='%23fff' opacity='0.33'/%3E%3Ccircle cx='1523' cy='159' r='1.0' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='547' cy='449' r='1.1' fill='%23fff' opacity='0.68'/%3E%3Ccircle cx='1133' cy='205' r='1.6' fill='%23fff' opacity='0.34'/%3E%3Ccircle cx='106' cy='113' r='1.8' fill='%23fff' opacity='0.58'/%3E%3Ccircle cx='557' cy='322' r='1.5' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='1409' cy='384' r='1.2' fill='%23fff' opacity='0.67'/%3E%3Ccircle cx='932' cy='481' r='1.9' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='1739' cy='65' r='1.4' fill='%23fff' opacity='0.79'/%3E%3Ccircle cx='1135' cy='545' r='390' fill='url(%23h)'/%3E%3Cg fill='none' stroke='%23ffe0cf' stroke-width='1.7'%3E%3Ccircle cx='1135' cy='545' r='116' opacity='0.45'/%3E%3Ccircle cx='1135' cy='545' r='162' opacity='0.40' stroke-dasharray='2 9'/%3E%3Ccircle cx='1135' cy='545' r='217' opacity='0.35'/%3E%3Ccircle cx='1135' cy='545' r='279' opacity='0.30'/%3E%3Ccircle cx='1135' cy='545' r='350' opacity='0.25' stroke-dasharray='2 9'/%3E%3Ccircle cx='1135' cy='545' r='429' opacity='0.20'/%3E%3Ccircle cx='1135' cy='545' r='516' opacity='0.15'/%3E%3Ccircle cx='1135' cy='545' r='611' opacity='0.10' stroke-dasharray='2 9'/%3E%3Ccircle cx='1135' cy='545' r='714' opacity='0.05'/%3E%3C/g%3E%3Ccircle cx='1135' cy='545' r='78' fill='%23fff0d2'/%3E%3Cpath d='M-296 581C-148 581 -148 590 0 590C148 590 148 624 296 624C444 624 444 582 591 582C739 582 739 586 887 586C1035 586 1035 593 1183 593C1330 593 1331 556 1478 556C1626 556 1626 586 1774 586C1922 586 1922 597 2070 597V887H-296Z' fill='%238f5479'/%3E%3Cpath d='M-296 581C-148 581 -148 590 0 590C148 590 148 624 296 624C444 624 444 582 591 582C739 582 739 586 887 586C1035 586 1035 593 1183 593C1330 593 1331 556 1478 556C1626 556 1626 586 1774 586C1922 586 1922 597 2070 597V887H-296Z' fill='none' stroke='%23ffe0cf' stroke-width='1.6' opacity='0.34'/%3E%3Cpath d='M-296 671C-148 671 -148 685 0 685C148 685 148 686 296 686C444 686 444 645 591 645C739 645 739 634 887 634C1035 634 1035 663 1183 663C1330 663 1331 655 1478 655C1626 655 1626 697 1774 697C1922 697 1922 687 2070 687V887H-296Z' fill='%235b3b63'/%3E%3Cpath d='M-296 671C-148 671 -148 685 0 685C148 685 148 686 296 686C444 686 444 645 591 645C739 645 739 634 887 634C1035 634 1035 663 1183 663C1330 663 1331 655 1478 655C1626 655 1626 697 1774 697C1922 697 1922 687 2070 687V887H-296Z' fill='none' stroke='%23ffe0cf' stroke-width='1.6' opacity='0.25'/%3E%3Cpath d='M-296 745C-148 745 -148 772 0 772C148 772 148 772 296 772C444 772 444 783 591 783C739 783 739 740 887 740C1035 740 1035 743 1183 743C1330 743 1331 737 1478 737C1626 737 1626 742 1774 742C1922 742 1922 775 2070 775V887H-296Z' fill='%2337294f'/%3E%3Cpath d='M-296 745C-148 745 -148 772 0 772C148 772 148 772 296 772C444 772 444 783 591 783C739 783 739 740 887 740C1035 740 1035 743 1183 743C1330 743 1331 737 1478 737C1626 737 1626 742 1774 742C1922 742 1922 775 2070 775V887H-296Z' fill='none' stroke='%23ffe0cf' stroke-width='1.6' opacity='0.16'/%3E%3C/svg%3E");--band:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='160' viewBox='0 0 900 160' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%232b2350'/%3E%3Cstop offset='.45' stop-color='%238a4c7c'/%3E%3Cstop offset='.9' stop-color='%23ffb691'/%3E%3C/linearGradient%3E%3CradialGradient id='h'%3E%3Cstop stop-color='%23ffc6a0' stop-opacity='.75'/%3E%3Cstop offset='.35' stop-color='%23ffc6a0' stop-opacity='.24'/%3E%3Cstop offset='1' stop-color='%23ffc6a0' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='900' height='160' fill='url(%23s)'/%3E%3Ccircle cx='291' cy='15' r='0.9' fill='%23fff' opacity='0.35'/%3E%3Ccircle cx='482' cy='36' r='0.4' fill='%23fff' opacity='0.63'/%3E%3Ccircle cx='34' cy='43' r='0.4' fill='%23fff' opacity='0.36'/%3E%3Ccircle cx='382' cy='82' r='0.5' fill='%23fff' opacity='0.45'/%3E%3Ccircle cx='565' cy='94' r='0.8' fill='%23fff' opacity='0.56'/%3E%3Ccircle cx='879' cy='5' r='1.0' fill='%23fff' opacity='0.49'/%3E%3Ccircle cx='130' cy='12' r='0.6' fill='%23fff' opacity='0.83'/%3E%3Ccircle cx='163' cy='58' r='0.9' fill='%23fff' opacity='0.54'/%3E%3Ccircle cx='493' cy='6' r='0.4' fill='%23fff' opacity='0.43'/%3E%3Ccircle cx='612' cy='42' r='0.6' fill='%23fff' opacity='0.68'/%3E%3Ccircle cx='408' cy='30' r='1.0' fill='%23fff' opacity='0.75'/%3E%3Ccircle cx='220' cy='57' r='0.8' fill='%23fff' opacity='0.87'/%3E%3Ccircle cx='657' cy='29' r='1.1' fill='%23fff' opacity='0.38'/%3E%3Ccircle cx='376' cy='75' r='0.5' fill='%23fff' opacity='0.62'/%3E%3Ccircle cx='768' cy='92' r='130' fill='url(%23h)'/%3E%3Cg fill='none' stroke='%23ffe0cf' stroke-width='1.0'%3E%3Ccircle cx='768' cy='92' r='41' opacity='0.43'/%3E%3Ccircle cx='768' cy='92' r='58' opacity='0.36' stroke-dasharray='2 9'/%3E%3Ccircle cx='768' cy='92' r='79' opacity='0.29'/%3E%3Ccircle cx='768' cy='92' r='103' opacity='0.21'/%3E%3Ccircle cx='768' cy='92' r='130' opacity='0.14' stroke-dasharray='2 9'/%3E%3Ccircle cx='768' cy='92' r='160' opacity='0.07'/%3E%3C/g%3E%3Ccircle cx='768' cy='92' r='26' fill='%23fff0d2'/%3E%3Cpath d='M-150 103C-75 103 -75 106 0 106C75 106 75 115 150 115C225 115 225 103 300 103C375 103 375 104 450 104C525 104 525 106 600 106C675 106 675 96 750 96C825 96 825 104 900 104C975 104 975 107 1050 107V160H-150Z' fill='%238f5479'/%3E%3Cpath d='M-150 103C-75 103 -75 106 0 106C75 106 75 115 150 115C225 115 225 103 300 103C375 103 375 104 450 104C525 104 525 106 600 106C675 106 675 96 750 96C825 96 825 104 900 104C975 104 975 107 1050 107V160H-150Z' fill='none' stroke='%23ffe0cf' stroke-width='1.0' opacity='0.34'/%3E%3Cpath d='M-150 120C-75 120 -75 124 0 124C75 124 75 124 150 124C225 124 225 112 300 112C375 112 375 109 450 109C525 109 525 117 600 117C675 117 675 115 750 115C825 115 825 127 900 127C975 127 975 124 1050 124V160H-150Z' fill='%235b3b63'/%3E%3Cpath d='M-150 120C-75 120 -75 124 0 124C75 124 75 124 150 124C225 124 225 112 300 112C375 112 375 109 450 109C525 109 525 117 600 117C675 117 675 115 750 115C825 115 825 127 900 127C975 127 975 124 1050 124V160H-150Z' fill='none' stroke='%23ffe0cf' stroke-width='1.0' opacity='0.25'/%3E%3Cpath d='M-150 132C-75 132 -75 140 0 140C75 140 75 140 150 140C225 140 225 143 300 143C375 143 375 131 450 131C525 131 525 132 600 132C675 132 675 130 750 130C825 130 825 131 900 131C975 131 975 141 1050 141V160H-150Z' fill='%2337294f'/%3E%3Cpath d='M-150 132C-75 132 -75 140 0 140C75 140 75 140 150 140C225 140 225 143 300 143C375 143 375 131 450 131C525 131 525 132 600 132C675 132 675 130 750 130C825 130 825 131 900 131C975 131 975 141 1050 141V160H-150Z' fill='none' stroke='%23ffe0cf' stroke-width='1.0' opacity='0.16'/%3E%3C/svg%3E")}
@@ -478,7 +496,7 @@ body.blank #col,#col:has(>.hello){padding:0;max-width:none;min-height:100%}
 <div id="foot"><div id="ask" role="status"></div><p id="hint" role="status"></p><form id="say"><label class="sr" for="inp">Твой ход</label><textarea id="inp" rows="1" placeholder="Что делает герой?" enterkeyhint="enter"></textarea><button id="go" type="submit">Дальше</button></form></div>
 <nav id="tabs" role="tablist" aria-label="Разделы"><button role="tab" data-t="people">Люди</button><button role="tab" data-t="log">Летопись</button><button role="tab" data-t="hero">Герой</button><button role="tab" data-t="world">Мир</button><button role="tab" data-t="more">Ещё</button></nav>
 <aside id="sheet" aria-label="Раздел"><div id="shead"><h2></h2><button id="shut">Закрыть</button></div><div id="sbody"></div></aside></div>
-<div id="veil"></div><div id="toast" role="status"></div><input type="file" id="file" accept=".json,application/json" hidden>
+<section id="book" role="dialog" aria-label="Чтение" tabindex="-1"><div id="bbar"><button class="x" id="bmoves" data-a="bookmoves" aria-pressed="false">Показать мои ходы</button><button class="btn" data-a="bookno">Закрыть</button></div><div id="bbody"></div></section><div id="veil"></div><div id="toast" role="status"></div><input type="file" id="file" accept=".json,application/json" hidden>
 <script>
 "use strict";
 /* ================= ЯДРО: мир, люди, время, память =================
@@ -568,19 +586,22 @@ function newWorld(){
   return {name:'', essence:'', laws:[], money:'', t:8 * 60, weather:'', place:'', places:[],
     hero:{name:'', old:[], who:'', look:'', nature:'', past:'', skills:[], items:[], money:'', state:'', facts:[], knows:[]},
     people:[], lines:[], secrets:[], facts:[], queue:[], qn:0, log:[], chapters:[], rules:[], anchors:[],
-    here:[], hereText:'', start:'', step:{n:0, t:8 * 60}, lastRipe:-9};
+    here:[], hereText:'', start:'', step:{n:0, t:8 * 60}, lastRipe:-9, lastDeath:null, bonded:1};
 }
 function newGame(){
   return {id:uid(), v:2, name:'Новая игра', created:Date.now(), updated:Date.now(), model:null, wide:0, winFrom:0,
     src:{world:'', hero:'', wish:'', ban:''}, opt:{len:'scene', soft:false, step:6, win:5, effort:'low', bg:null},
-    w:newWorld(), turns:[], snaps:[], arc:[], alts:null, stat:{req:0, tin:0, tout:0, cached:0}, errs:[]};
+    w:newWorld(), turns:[], snaps:[], arc:[], echo:[], alts:null, stat:{req:0, tin:0, tout:0, cached:0}, errs:[]};
 }
 function fixGame(g){
   if(g.v === 1 && g.opt){ if(+g.opt.win === 12) g.opt.win = 5; if(!g.opt.effort) g.opt.effort = 'low'; g.v = 2; }
   const d = newGame(); for(const k in d) if(g[k] == null) g[k] = d[k];
   g.opt = Object.assign({}, d.opt, g.opt); g.src = Object.assign({}, d.src, g.src); g.stat = Object.assign({}, d.stat, g.stat);
   if(g.alts && !(Array.isArray(g.alts.list) && g.alts.snap && g.alts.n === g.turns.length - 1)) g.alts = null;
+  if(g.w.bonded == null) g.w.bonded = g.turns.length > 12 ? 0 : 1; if(!Array.isArray(g.echo)) g.echo = [];
+  for(const s of (g.snaps || []).concat(g.alts ? (g.alts.list || []).concat(g.alts.snap || []) : [])) if(s && s.w) fixWorld(s.w);
   const w = newWorld(); for(const k in w) if(g.w[k] == null) g.w[k] = w[k]; g.w.hero = Object.assign({}, w.hero, g.w.hero);
+  for(const p of g.w.people) if(p.seenT == null && p.seen >= 0 && g.turns[Math.floor(p.seen)]) p.seenT = g.turns[Math.floor(p.seen)].t1;
   const old = g.w.people.some(p => p.mem == null); for(const p of g.w.people){ fixPerson(p); if(p.dead && p.gone && !isDeath(p.gone)){ p.dead = false; p.gone = ''; } } if(old) upgrade(g); tidyPeople(g); tidySecrets(g.w); for(const t of g.turns) if(t.kind === 'ooc' && !t.sx){ t.sx = 1; for(const m of String(t.raw || '').matchAll(/^тайна закрыта:\s*(.+)$/gim)) dropSecret(g.w, m[1], 2, true); } tidyQueue(g.w, g.turns.length);
   return g;
 }
@@ -594,6 +615,8 @@ function isDeath(x){
 }
 const isAlive = x => /(?<![а-я])(ожил|ожила|воскрес|воскресла|воскрешен|воскрешена|жив|жива|вернулся к жизни|вернулась к жизни|выжил|выжила)(?![а-я])/.test(one(x).toLowerCase().replace(/ё/g, 'е')) && !/(?<![а-я])не\s+(ожил|воскрес|жив|выжил)/.test(one(x).toLowerCase()) && !isDeath(x);
 
+/* Снимок из прошлой версии игры: добавить то, чего тогда ещё не было, остальное не трогать */
+function fixWorld(w){ if(w.bonded == null) w.bonded = 0; const d = newWorld(); for(const k in d) if(w[k] == null) w[k] = d[k]; for(const p of w.people) fixPerson(p); return w; }
 /* Игры из версии 1.0: воспоминания, известные имена, тайна героя, перепутанные улики */
 function upgrade(g){
   const w = g.w, all = new Set(g.turns.flatMap(t => wordsOf((t.text || '') + ' ' + (t.u || ''))).map(stem));
@@ -624,7 +647,7 @@ function heroSecret(g){
 
 /* ---------- Люди ---------- */
 function fixPerson(p){
-  const d = {id:uid(), name:'', who:'', look:'', voice:'', nature:'', want:'', hide:'', ties:'', place:'', dead:false, gone:'', warm:0, trust:0, resp:0, why:'', aka:[], view:'', mood:null, knows:[], mem:[], goal:'', steps:[], log:[], met:false, named:false, seen:-1};
+  const d = {id:uid(), name:'', who:'', look:'', voice:'', nature:'', want:'', hide:'', ties:'', place:'', dead:false, gone:'', warm:0, trust:0, resp:0, why:'', aka:[], view:'', mood:null, knows:[], mem:[], goal:'', steps:[], log:[], bonds:[], ache:[], peril:null, met:false, named:false, seen:-1};
   for(const k in d) if(p[k] == null) p[k] = d[k]; return p;
 }
 const nameStems = n => wordsOf(n).filter(w => w.length >= 2).map(stem);
@@ -662,6 +685,7 @@ function mergePeople(w, x, y){
   for(const k of ['who', 'look', 'nature', 'voice', 'past', 'want', 'hide', 'ties', 'place', 'view', 'goal', 'why', 'gone']) if(one(y[k]) && !/^неизвестно$/i.test(one(y[k])) && (y.seen >= x.seen || !x[k])) x[k] = y[k];
   for(const k of ['warm', 'trust', 'resp']) x[k] = clamp(x[k] + y[k], -100, 100);
   for(const m of y.mem) remember(x, m.x, m.w, m.t); for(const f of y.knows) pushFact(x.knows, f.x, f.tn, 24); x.log = x.log.concat(y.log).sort((a, b) => a.t - b.t).slice(-12);
+  x.bonds = x.bonds.concat(y.bonds); for(const k in BOND_MAX) trimBonds(x, k); x.ache = x.ache.concat(y.ache).slice(-3); x.peril = x.peril || y.peril;
   if(y.mood && (!x.mood || y.mood.t >= x.mood.t)) x.mood = y.mood; if(y.steps.length) x.steps = y.steps; x.met = x.met || y.met; x.named = x.named || y.named; x.seen = Math.max(x.seen, y.seen);
   for(const q of w.queue) if(q.who === y.id) q.who = x.id; w.here = [...new Set(w.here.map(i => i === y.id ? x.id : i))]; w.people = w.people.filter(p => p !== y); rename(w, x, y.name); return x;
 }
@@ -710,7 +734,7 @@ function changeMoney(w, sign, n, unit){
 const LINE = /^[\s\-–—*•#>]*\**\s*([А-Яа-яЁёA-Za-z][А-Яа-яЁёA-Za-z ]{1,24}?)\s*\**\s*[:：]\s*\**\s*(.*)$/;
 const cleanVal = v => one(v).replace(/^\*+|\*+$/g, '').trim();
 /* Латинские буквы-двойники и близкие названия строк: «уликa», «следствие» */
-const TWIN = {a:'а', c:'с', e:'е', o:'о', p:'р', x:'х', y:'у', k:'к'}, SAME = {'следствие':'последствие', 'последствия':'последствие', 'рядом с героем':'рядом', 'знал':'узнал', 'предмет':'вещь', 'локация':'место', 'отношения':'отношение', 'улики':'улика', 'факты':'факт'};
+const TWIN = {a:'а', c:'с', e:'е', o:'о', p:'р', x:'х', y:'у', k:'к'}, SAME = {'следствие':'последствие', 'последствия':'последствие', 'рядом с героем':'рядом', 'знал':'узнал', 'предмет':'вещь', 'локация':'место', 'отношения':'отношение', 'улики':'улика', 'факты':'факт', 'привычка':'обычай', 'традиция':'обычай', 'обещания':'обещание', 'подарки':'подарок', 'переживания':'переживание', 'умерла':'умер', 'погиб':'умер', 'погибла':'умер'};
 const keyOf = k => { k = k.toLowerCase().replace(/ё/g, 'е').trim(); if(/[а-я]/.test(k)) k = k.replace(/[aceopxyk]/g, c => TWIN[c]); return SAME[k] || k; };
 function parseLines(text){
   const out = []; for(const raw of String(text || '').split('\n')){
@@ -754,10 +778,11 @@ function tidyQueue(w, tn){
   for(const q of w.queue){
     if(q.done) continue; const late = w.t - q.due, p = q.src === 'план' && w.people.find(y => y.id === q.who);
     if(q.src === 'план'){ if(!p || p.dead || !p.steps.some(s => s.qn === q.n)) q.done = true; else if(late > DAY){ q.done = true; const s = p.steps.find(y => y.qn === q.n); p.steps = p.steps.filter(y => y !== s); p.log.push({t:w.t, x:s.x, known:false, plan:true}); if(p.log.length > 12) p.log.shift(); } }
+    else if(q.keep){ if(late > 40 * DAY) q.done = true; }
     else if(q.src === 'весть'){ if(late > DAY || q.shown && (q.sh == null || tn - q.sh >= 6)) q.done = true; }
     else if(late > 7 * DAY) q.done = true;
   }
-  const news = w.queue.filter(q => !q.done && q.src === 'весть' && q.due <= w.t).sort((a, b) => b.n - a.n); for(const q of news.slice(6)) q.done = true;
+  const news = w.queue.filter(q => !q.done && !q.keep && q.src === 'весть' && q.due <= w.t).sort((a, b) => b.n - a.n); for(const q of news.slice(6)) q.done = true;
   if(w.queue.length > 40) w.queue = w.queue.filter(q => !q.done);
 }
 /* Что вложить в этот ход. Не чаще раза в три хода, если время не прыгнуло: сцена важнее расписания */
@@ -769,7 +794,7 @@ function ripe(w, tn, jumped){
   const near = list.filter(q => !q.done && (q.who ? w.here.includes(q.who) || q.src === 'весть' : !q.where || /везде|всюду|любое/i.test(q.where) || overlap(stemSet(q.where), here)));
   const news = q => q.src === 'весть' ? 1 : 0; near.sort((a, b) => a.shown - b.shown || news(a) - news(b) || (news(a) ? b.n - a.n : a.due - b.due));
   const q = near[0]; if(!q) return null;
-  q.shown++; q.sh = tn; if(q.shown > 3){ q.shown = 0; q.due = w.t + 8 * 60; q.put = (q.put || 0) + 1; if(q.put > 2) q.done = true; return null; }
+  q.shown++; q.sh = tn; if(q.shown > 3){ q.shown = 0; q.due = w.t + 8 * 60; q.put = (q.put || 0) + 1; if(q.put > 2 && !q.keep) q.done = true; return null; }
   return q;
 }
 
@@ -780,7 +805,7 @@ function findPlace(w, name){ const l = one(name).toLowerCase(), A = stemSet(name
 
 /* ---------- Применить итог хода ---------- */
 const RANKS = ['новичок', 'умелый', 'мастер', 'великий', 'за пределом людского'];
-const OOC_KEYS = /^(исправить|изменилось|факт|герой|вещь|вещи|деньги|состояние|умение|узнал|узнала|отношение|место|судьба|тайна|тайна закрыта|рядом|человек|желание)$/;
+const OOC_KEYS = /^(исправить|изменилось|факт|герой|вещь|вещи|деньги|состояние|умение|узнал|узнала|отношение|место|судьба|тайна|тайна закрыта|рядом|человек|желание|обычай|обещание|обещание закрыто|подарок|переживание|отпустило)$/;
 function applyEnd(g, lines, scene, tn, ooc){
   const w = g.w, ch = [], warn = [], fix = [], t0 = w.t, near0 = w.here.slice(); let placeSet = false, hereSet = false, timeSet = false, sum = '';
   const names = new Set(w.people.map(p => p.name).concat(w.hero.name).flatMap(nameStems)), low = t => { t = String(t || ''); const f = wordsOf(t)[0] || ''; return names.has(stem(f)) || f.length > 1 && f === f.toUpperCase() ? t : t ? t[0].toLowerCase() + t.slice(1) : t; };
@@ -797,6 +822,7 @@ function applyEnd(g, lines, scene, tn, ooc){
   const heard = (s, p, src) => { const heroKnows = s.hero || s.mine || s.hk; if(p && !nearby(p)) return false; if(src){ if(isHero(w, src)) return !!heroKnows; const q = findPerson(w, src); if(q) return q !== p && holds(s, q); if(/(?<![а-я])(сам|сама|увид|услыш|подслуш|прочит|прочл|прочел|догад|понял|письм|бумаг|запис|лист|книг|улик|след|документ)/i.test(src.replace(/ё/g, 'е'))) return true; } return !!heroKnows || w.people.some(q => q !== p && nearby(q) && holds(s, q)); };
   for(let [k, v] of lines){
     if(!v || (EMPTY.test(v) && !/^(рядом|состояние)$/.test(k)) || (ooc && !OOC_KEYS.test(k))) continue;
+    if(k === 'умер'){ const [n, x] = headTail(v); k = 'судьба'; v = n + ' — умер' + (x ? ': ' + x : ''); }
     if(k === 'итог'){ sum = v.replace(/^[«"]|[»"]$/g, ''); }
     else if(k === 'время'){ const d = /^\s*[-−–]\s*\d/.test(v) ? null : parseDur(v, w.t); if(d == null) warn.push('время не понято: ' + v); else if(timeSet) warn.push('второе время не учтено: ' + v); else { timeSet = true; w.t += d; } }
     else if(k === 'погода'){ w.weather = cleanWeather(v); }
@@ -831,6 +857,10 @@ function applyEnd(g, lines, scene, tn, ooc){
       const f = fields(v), p = person(f.head); if(!p) continue; const x = f.get('хочет', 'цель'); if(x) p.want = x.slice(0, 300);
       const st = f.all('задумал', 'шаг', 'задумала'); if(st.length) p.steps = st.map(y => parseStep(y, w.t)).sort((a, b) => a.due - b.due).slice(0, 4); if(x || st.length) say(p.name + ' теперь хочет: ' + low(p.want), true);
     }
+    else if(/^(обычай|обещание|подарок)$/.test(k)){ const r = applyBond(w, k, v, tn, someone); if(r) say(r[0] + r[1].name + ': ' + low(r[2])); }
+    else if(/^обещание (закрыто|сдержано|выполнено|исполнено|нарушено|снято)$/.test(k)){ const [n, x] = headTail(v), p = person(n); if(!p) continue; const b = closePromise(w, p, (/наруш/.test(k) ? 'нарушено ' : '') + (x || ''), tn); if(b) say('Обещание ' + b.done + ', ' + p.name + ': ' + low(b.x)); }
+    else if(k === 'переживание'){ const f = fields(v); let n = f.head, x = f.get('что', 'чувство'); if(!x) [n, x] = headTail(f.head); const p = someone(n); if(p && x && addAche(w, p, x, f.get('держится', 'надолго', 'срок'))) say(p.name + ' переживает: ' + low(x), true); }
+    else if(k === 'отпустило'){ const [n, x] = headTail(v), p = person(n); if(p && closeAche(p, x || '', w.t)) say(p.name + ': отпустило', true); }
     else if(k === 'узнал' || k === 'узнала' || k === 'узнали'){
       const sm = v.match(/[\s;,.]*(?:от кого|источник|откуда)\s*[:：]\s*(.+)$/i), src = sm ? one(sm[1]).replace(/[.\s]+$/, '') : '', [n, x] = headTail(sm ? v.slice(0, sm.index) : v); if(!x) continue; const all = /^все$/i.test(n), sec = w.secrets.find(s => s.x && (sameFact(s.x, x) || inside(stemSet(s.x), stemSet(x)) >= .6));
       if(sec && isHero(w, n)){ if(!sec.hk && !sec.hero && !sec.mine){ sec.hk = true; if(pushFact(w.hero.knows, x, tn, 16)) say('Ты теперь знаешь: ' + low(x)); } continue; }
@@ -861,20 +891,20 @@ function applyEnd(g, lines, scene, tn, ooc){
     else if(k === 'исправить' || k === 'изменилось'){ const m = v.split(/\s*(?:→|->|=>)\s*/); if(m.length > 1 && replaceFact(w, m[0], m.slice(1).join(' '), tn)) say('Изменилось: ' + m.slice(1).join(' ')); if(m.length > 1){ const s = dropSecret(w, m[0], 3); if(s) say('Больше не тайна: ' + low(s.x), true); } }
     else if(k === 'последствие'){ const f = fields(v); let when = f.get('когда', 'через'), what = f.get('что'), h = f.head; const d = parseDur(when || h, w.t); if(!what){ const [a, b] = headTail(h); what = d != null && b ? b : h; } if(what){ const p = f.get('кто') ? findPerson(w, f.get('кто')) : null; enqueue(w, {src:'последствие', due:w.t + (d == null ? DAY : d), where:f.get('где'), who:p ? p.id : '', x:what}); say('Аукнется: ' + low(what), true); } }
     else if(k === 'линия' || k === 'линия закрыта' || k === 'новая линия'){ setLine(w, k, v, tn); }
-    else if(k === 'случилось'){ for(const n of v.match(/\d+/g) || []){ const q = w.queue.find(y => y.n === +n); if(q && !q.done){ q.done = true; w.lastRipe = tn; const p = q.src === 'план' && w.people.find(y => y.id === q.who); if(p && p.steps.length && p.steps[0].qn === q.n){ p.log.push({t:w.t, x:p.steps[0].x, known:true}); p.steps.shift(); } } } }
-    else if(k === 'судьба'){ const [n, x] = headTail(v), p = person(n); if(!p || !x) continue; if(p.dead && isAlive(x)){ p.dead = false; p.gone = ''; say(p.name + ': ' + low(x)); continue; } if(!p.dead && !isDeath(x) && /умер|умир|погиб|убит|м[её]ртв|казн|смерт|ранен|скончал/i.test(x)){ p.log.push({t:w.t, x, known:true}); if(p.log.length > 12) p.log.shift(); say(p.name + ': ' + low(x)); continue; } if(isDeath(x)){ p.dead = true; p.steps = []; for(const q of w.queue) if(q.who === p.id && q.src !== 'последствие') q.done = true; w.here = w.here.filter(i => i !== p.id); } p.gone = x; say(p.name + ': ' + low(x)); }
+    else if(k === 'случилось'){ for(const n of v.match(/\d+/g) || []){ const q = w.queue.find(y => y.n === +n); if(q && !q.done){ q.done = true; w.lastRipe = tn; const dp = q.death && w.people.find(y => y.id === q.death); if(dp && dp.unk){ learnDeath(w, dp); say(dp.name + ': ' + low(dp.gone)); } const pp = q.peril && w.people.find(y => y.id === q.peril); if(pp && pp.peril && !pp.peril.known){ pp.peril.known = w.t; pp.peril.due = w.t + Math.max(2 * DAY, tempo(g) * 14); say('Весть: с ' + pp.name + ' беда'); } const p = q.src === 'план' && w.people.find(y => y.id === q.who); if(p && p.steps.length && p.steps[0].qn === q.n){ p.log.push({t:w.t, x:p.steps[0].x, known:true}); p.steps.shift(); } } } }
+    else if(k === 'судьба'){ const [n, x] = headTail(v), p = person(n); if(!p || !x) continue; if(p.dead && isDeath(x)){ if(p.unk){ learnDeath(w, p); say(p.name + ': ' + low(p.gone)); } continue; } if(p.dead && isAlive(x)){ delete p.unk; p.dead = false; p.gone = ''; say(p.name + ': ' + low(x)); continue; } if(!p.dead && !isDeath(x) && /умер|умир|погиб|убит|м[её]ртв|казн|смерт|ранен|скончал/i.test(x)){ p.log.push({t:w.t, x, known:true}); if(p.log.length > 12) p.log.shift(); say(p.name + ': ' + low(x)); continue; } if(isDeath(x)) die(w, p, x); p.gone = x; say(p.name + ': ' + low(x)); }
   }
   if(ooc) return {ch, warn, fix, sum:'', jumped:false};
   /* Не пришло главное — восстанавливаем кодом, чтобы память не прерывалась */
   const set = new Set(wordsOf(scene).map(stem));
   if(!hereSet){ if(placeSet) w.here = []; for(const p of w.people) if(!p.dead && !w.here.includes(p.id) && mentions(set, p.name) && scene.includes('—')) w.here.push(p.id); w.here = w.here.slice(-8); warn.push('нет строки «рядом»'); }
-  for(const id of w.here){ const p = w.people.find(x => x.id === id); if(p){ p.met = true; p.seen = tn; p.place = w.place; delete p.was; } }
-  for(const p of w.people) if(mentions(set, p.name)){ p.named = true; delete p.was; }
+  for(const id of w.here){ const p = w.people.find(x => x.id === id); if(p){ const near = near0.includes(p.id); if(!near){ if(p.seenT != null) p.gapT = p.seenT; p.backT = t0; } p.met = true; p.seen = tn; p.seenT = w.t; p.place = w.place; delete p.was; } }
+  for(const p of w.people) if(mentions(set, p.name)){ if(p.unk){ if(toldDead(scene, p)) learnDeath(w, p); continue; } p.named = true; delete p.was; }
   for(const p of w.people) if(p.met && !p.named) for(const c of ch) if(!c.hid && c.x.includes(p.name)) c.x = cap(c.x.replace('Новый человек: ' + p.name + (p.who ? ',' : ''), 'Новый человек:' + (p.who ? '' : ' незнакомец')).split(p.name).join(callP(p)));
   if(w.t === t0) w.t += 5;
   if(!sum){ warn.push('нет строки «итог»'); sum = shortSum(scene); }
   w.log.push({tn, t:w.t, x:sum.slice(0, 420), place:w.place});
-  runPlans(w, tn);
+  runPlans(w, tn); runBonds(w, tn, scene);
   return {ch, warn, fix, sum, jumped:w.t - t0 >= 180};
 }
 function shortSum(scene){ const s = String(scene).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]+/g) || [scene]; const good = s.filter(x => !/^\s*[—–]/.test(x) && x.length > 30); return one((good[good.length - 1] || s[0] || '').slice(0, 260)); }
@@ -931,6 +961,94 @@ function repeats(g){
 }
 const endsAsk = t => /[?？][»"”)\]*_\s]*$/.test(String(t).trim());
 
+/* ================= ЧТО МЕЖДУ НИМИ =================
+   Обычаи, обещания, подарки и долгие переживания. Модель замечает их в сцене, а сроки, пропуски и угасание считает код */
+const bondsOf = (p, k) => p.bonds.filter(b => b.k === k);
+/* Лимиты: память о человеке не должна разрастаться за сотни ходов */
+const BOND_MAX = {'обычай':5, 'обещание':8, 'подарок':8};
+function trimBonds(p, k){ const L = bondsOf(p, k), max = BOND_MAX[k]; if(L.length <= max) return; const val = b => (b.done ? -1e9 : 0) + (b.first ? 1e9 : 0) + (b.n || 1) * 40 * DAY + (b.last || b.t); const drop = L.slice(0, -1).sort((a, b) => val(a) - val(b)).slice(0, L.length - max); p.bonds = p.bonds.filter(b => !drop.includes(b)); }
+const sameBond = (a, b) => sameFact(a, b) || alike(stemSet(a), stemSet(b)) >= .5 || Math.min(stemSet(a).size, stemSet(b).size) >= 2 && Math.max(inside(stemSet(a), stemSet(b)), inside(stemSet(b), stemSet(a))) >= .8;
+/* Повторилось ли это: не чаще раза в шесть игровых часов, иначе один долгий вечер стал бы традицией */
+function touchHabit(b, t){ if(t - b.last < 360) return false; b.times = (b.times || [b.t]).concat(t).slice(-6); b.last = t; b.n = (b.n || 1) + 1; return true; }
+/* Обычный промежуток между встречами по этому обычаю */
+function habitGap(b){ const T = b.times || [b.t], g = []; for(let i = 1; i < T.length; i++) g.push(T[i] - T[i - 1]); g.sort((x, y) => x - y); return g.length ? clamp(g[Math.floor(g.length / 2)], DAY, 30 * DAY) : DAY; }
+const habitLate = (b, t) => { const gap = habitGap(b), d = t - b.last; return d > gap * 1.7 ? d : 0; };
+const habitHour = b => { const T = (b.times || [b.t]).map(t => phaseOf(t)); return T.length > 1 && T.every(x => x === T[0]) ? PHASE_RU[T[0]] : ''; };
+function addHabit(w, p, x, tn){ x = one(x).slice(0, 180); if(!x) return null; let b = bondsOf(p, 'обычай').find(y => sameBond(y.x, x)); if(b){ touchHabit(b, w.t); return null; } b = {k:'обычай', x, t:w.t, last:w.t, times:[w.t], n:1, tn}; p.bonds.push(b); trimBonds(p, 'обычай'); return b; }
+function addPromise(w, p, x, byHero, due, tn){
+  x = one(x).slice(0, 200); if(!x) return null; const L = bondsOf(p, 'обещание').filter(b => b.hero === byHero), was = L.find(b => sameBond(b.x, x)); if(was){ if(!was.done && due) was.due = due; return null; }
+  const b = {k:'обещание', x, hero:byHero, t:w.t, due:due || 0, tn}; p.bonds.push(b); trimBonds(p, 'обещание'); return b;
+}
+/* Сдержано или нарушено: закрываем самое похожее из открытых */
+function closePromise(w, p, x, tn){
+  const bad = /наруш|не сдерж|не выполн|обман|забыл|забыто|сорва/i.test(x), S = stemSet(x); let best = null, bs = .34; const L = bondsOf(p, 'обещание').filter(b => !b.done); for(const b of L){ const B = stemSet(b.x), v = Math.max(alike(S, B), inside(B, S) * .95); if(v > bs){ bs = v; best = b; } }
+  if(!best && L.length === 1) best = L[0]; if(!best) return null; best.done = bad ? 'нарушено' : 'сдержано'; best.end = w.t; if(best.hero) remember(p, (bad ? 'герой не сдержал слово: ' : 'герой сдержал слово: ') + best.x, 2, w.t); for(const q of w.queue) if(q.bond && q.who === p.id && sameFact(q.bond, best.x)) q.done = true; return best;
+}
+function addGift(w, p, x, fromHero, tn){ x = one(x).slice(0, 180); if(!x) return null; const was = bondsOf(p, 'подарок').find(b => b.hero === fromHero && sameBond(b.x, x)); if(was){ if(x.length > was.x.length) was.x = x; was.last = w.t; return null; } const b = {k:'подарок', x, hero:fromHero, t:w.t, last:w.t, tn, first:!bondsOf(p, 'подарок').length}; p.bonds.push(b); trimBonds(p, 'подарок'); return b; }
+
+/* Строка «обычай», «обещание» или «подарок» → [заголовок, человек, суть], если это новое */
+function applyBond(w, k, v, tn, find){
+  const f = fields(v), who = n => find ? find(n) : findPerson(w, n); let n = f.head, x = f.get('что', 'суть', 'вещь'); if(!x) [n, x] = headTail(f.head); if(!n || !x || isHero(w, n)) return null; const p = who(n); if(!p || p.dead) return null;
+  const by = f.get('кто обещал', 'от кого', 'кто', 'обещал', 'чей'), his = !!by && !isHero(w, by) && (/^(он|она|они)(?![а-яё])/i.test(by) || !!findPerson(w, by)), mine = !his;
+  if(k === 'обычай') return addHabit(w, p, x, tn) ? ['Вошло в обычай, ', p, x] : null;
+  if(k === 'подарок') return addGift(w, p, x, mine, tn) ? [mine ? 'Твой подарок, ' : 'Подарок тебе, ', p, x] : null;
+  const d = f.get('срок', 'когда', 'через'), due = d && !/не назв|без срок|неизвест|нет/i.test(d) ? parseDur(d.replace(/^через\s+/i, ''), w.t) : null;
+  return addPromise(w, p, x, mine, due == null ? 0 : w.t + due, tn) ? [mine ? 'Ты обещал, ' : 'Тебе обещали, ', p, x] : null;
+}
+
+/* ---------- Долгие переживания ----------
+   Настроение живёт часы, переживание — дни и недели. Оно слабеет само, а след от него остаётся в памяти */
+const ACHE = [[/год|навсегда|всю жизнь/i, 400], [/месяц/i, 60], [/недел/i, 14], [/д(ень|ня|ней|ни)|сут/i, 4]];
+const acheLeft = (a, t) => 1 - (t - a.t) / (a.days * DAY);
+function addAche(w, p, x, len){
+  x = one(x).slice(0, 200); if(!x) return null; const m = one(len).match(/\d+/), d = m ? parseDur(len, w.t) : 0, days = d ? clamp(d / DAY, 1, 1500) : (ACHE.find(a => a[0].test(len || '')) || [0, 7])[1];
+  const was = p.ache.find(a => sameBond(a.x, x)); if(was){ was.x = x; was.t = w.t; was.days = Math.max(was.days, days); return null; }
+  const a = {x, t:w.t, t0:w.t, days}; p.ache.push(a); while(p.ache.length > 3){ const lo = p.ache.slice(0, -1).sort((x, y) => acheLeft(x, w.t) * x.days - acheLeft(y, w.t) * y.days)[0]; p.ache = p.ache.filter(y => y !== lo); remember(p, lo.x, 2, lo.t0); } return a;
+}
+const acheText = (a, t) => { const l = acheLeft(a, t); return l > .65 ? 'остро' : l > .3 ? 'притупилось' : 'почти отпустило'; };
+function closeAche(p, x, t){ const S = stemSet(x); const a = p.ache.slice().sort((y, z) => overlap(stemSet(z.x), S) - overlap(stemSet(y.x), S))[0]; if(!a || overlap(stemSet(a.x), S) < 1 && p.ache.length > 1) return null; p.ache = p.ache.filter(y => y !== a); remember(p, a.x, 2, a.t0); return a; }
+
+/* ---------- Смерть ---------- */
+function die(w, p, x){ p.dead = true; p.gone = x; p.steps = []; p.goal = ''; p.ache = []; p.peril = null; for(const b of p.bonds) if(b.k === 'обещание' && !b.done){ b.done = 'уже не сбудется'; b.end = w.t; } for(const q of w.queue) if(q.who === p.id && q.src !== 'последствие' && !q.keep) q.done = true; w.here = w.here.filter(i => i !== p.id); }
+/* Близкого человека мир не забирает молча: сначала до героя доходит, что с ним беда, и время ещё есть */
+const isDear = p => p.met && (p.warm >= 15 || p.trust >= 20 || p.mem.length >= 3 || p.mem.some(m => m.w >= 3) || p.bonds.length > 0);
+/* Умер вдали от героя: он узнает об этом, когда дойдёт весть. До того в «Людях» всё как прежде */
+function dieAway(w, p, cause, news, due, tn){
+  const at = w.t; die(w, p, 'умер' + (cause ? ': ' + cause : '')); p.when = at; if(p.met) p.was = p.was || {who:p.who, look:p.look, place:p.place, t:at}; p.unk = true; w.lastDeath = {tn, t:at};
+  const q = enqueue(w, {src:'весть', keep:true, death:p.id, where:'', who:'', due:due, x:'до героя доходит весть о смерти: ' + p.name + (cause ? ' — ' + cause : '') + (news ? '. Как доходит: ' + news : '')}); return q;
+}
+/* Герой узнал: из вести, из сцены или сам увидел */
+function learnDeath(w, p){ delete p.unk; delete p.was; p.named = p.named || p.met; for(const q of w.queue) if(q.death === p.id) q.done = true; }
+const DEATH_TALK = /(?<![а-я])(умер|погиб|убит|убили|мертв|казн|похорон|отпева|могил|скончал|гроб|нет в живых|не стало|покойн)/;
+function toldDead(scene, p){ return String(scene).split(/(?<=[.!?…\n])\s*/).some(s => mentions(s, p.name) && DEATH_TALK.test(s.toLowerCase().replace(/ё/g, 'е'))); }
+
+/* ---------- Каждый ход: сроки, пропуски, угасание ---------- */
+function runBonds(w, tn, scene){
+  const S = scene ? stemSet(scene) : new Set();
+  for(const p of w.people){
+    if(p.dead) continue; const here = w.here.includes(p.id);
+    for(const b of p.bonds){
+      if(b.k === 'обычай' && here && S.size){ const B = [...stemSet(b.x)].filter(s => !nameStems(p.name).includes(s) && !nameStems(w.hero.name).includes(s)); if(B.length >= 2 && B.filter(s => S.has(s)).length >= Math.max(2, Math.ceil(B.length * .6))) touchHabit(b, w.t); }
+      /* Срок обещания подошёл: если человек рядом, это должно всплыть в сцене само */
+      if(b.k === 'обещание' && !b.done && b.due && w.t - b.due > 30 * DAY){ b.done = 'так и не исполнено'; b.end = w.t; if(b.hero) remember(p, 'герой так и не сделал обещанного: ' + b.x, 2, w.t); continue; }
+      if(b.k === 'обещание' && !b.done && b.due && b.due <= w.t && here && !b.asked){ b.asked = tn; enqueue(w, {src:'обещание', who:p.id, due:w.t, bond:b.x, x:(b.hero ? 'пришёл срок того, что герой обещал: ' + b.x + '. Помнит об этом ' : 'пришёл срок того, что обещано герою: ' + b.x + '. Обещал это ') + p.name}); }
+    }
+    if(p.ache.length){ const gone = p.ache.filter(a => acheLeft(a, w.t) <= 0); if(gone.length){ p.ache = p.ache.filter(a => !gone.includes(a)); for(const a of gone) remember(p, a.x, 2, a.t0); } }
+    /* Беда с близким. Срок идёт только с того часа, как герой о ней услышал: без вести никто дорогой не умирает.
+       Герой успел к нему — дальше решает сцена. Весть так и не дошла — человек выкарабкался сам */
+    if(p.peril){ const d = p.peril; if(here) d.saw = true; if(d.saw){ if(!here) p.peril = null; } else if(d.known){ if(d.due <= w.t) dieAway(w, p, d.x, '', w.t + DAY, tn); } else if(w.t - d.t > 10 * DAY){ p.peril = null; p.log.push({t:w.t, x:'был при смерти (' + d.x + '), но выкарабкался', known:false}); if(p.log.length > 12) p.log.shift(); for(const q of w.queue) if(q.peril === p.id) q.done = true; } }
+  }
+}
+/* То же словами для ведущего */
+function bondText(w, p){
+  const a = [], t = w.t, ago = x => t - x > DAY ? durRu(t - x) + ' назад' : 'недавно';
+  const H = bondsOf(p, 'обычай').sort((x, y) => y.n - x.n || y.last - x.last).slice(0, 3); if(H.length) a.push('в обычае у них с героем: ' + H.map(b => { const l = habitLate(b, t), h = habitHour(b); return b.x + (h ? ' (обычно ' + h + ')' : '') + (l ? ' (уже ' + durRu(l) + ' этого не было)' : ''); }).join('; '));
+  const P = bondsOf(p, 'обещание').filter(b => !b.done).sort((x, y) => (x.due || 1e12) - (y.due || 1e12)).slice(0, 4), when = b => b.due ? b.due > t ? ', срок через ' + durRu(b.due - t) : t - b.due > DAY ? ', срок вышел ' + durRu(t - b.due) + ' назад' : ', срок подошёл' : ''; for(const h of [true, false]){ const L = P.filter(b => b.hero === h); if(L.length) a.push((h ? 'герой обещал: ' : 'обещано герою: ') + L.map(b => b.x + ' (' + ago(b.t) + when(b) + ')').join('; ')); }
+  const F = bondsOf(p, 'подарок'), G2 = F.length > 3 ? [F[0], ...F.slice(-2)] : F; for(const h of [true, false]){ const L = G2.filter(b => b.hero === h); if(L.length) a.push((h ? 'хранит подаренное героем: ' : 'подарок герою от этого человека: ') + L.map(b => b.x + (t - b.t > DAY ? ' (' + durRu(t - b.t) + ' назад)' : '')).join('; ')); }
+  return a;
+}
+const acheLine = (w, p) => p.ache.length ? 'на душе: ' + p.ache.map(a => a.x + ' (' + (w.t - a.t0 > DAY ? durRu(w.t - a.t0) + ' назад, ' : '') + acheText(a, w.t) + ')').join('; ') : '';
+
 /* ================= ПРАВИЛА ВЕДУЩЕГО =================
    Без готовых фраз-примеров (модели их копируют) и без чисел-лимитов (модели принимают их за цель). */
 const P_RULES = `Ты ведущий текстовой ролевой игры для одного взрослого игрока. Игрок решает за героя, всё остальное твоё: люди, места, погода, случай, последствия. Мир вымышлен и живёт сам по себе, герой в нём один из многих.
@@ -949,7 +1067,8 @@ const P_RULES = `Ты ведущий текстовой ролевой игры 
 ЛЮДИ
 - Человек видит не само событие, а то, что оно значит для него сегодня. Он кого-то ждёт, чего-то боится, чем-то занят, и непонятное сперва укладывает в это: принимает незнакомца за нужного, лишнего или давно обещанного человека, странность — за чью-то работу, шутку или примету. Ошибка живёт: на ней он строит слова и дела, вовлекает других, спорит, если ему возражают, и расстаётся с ней, когда факты уже не обойти. Двое рядом ошибаются по-разному. Противовес: кто-то понимает верно сразу, а многим просто не до того.
 - У каждого прошлое, дело, усталость, привычки, своя выгода и своя гордость. Он может хотеть двух вещей сразу, говорить не то, что чувствует, упрямиться себе во вред, стыдиться доброты, менять мнение. Противовес: простые и цельные люди тоже есть, скрытое дно нужно не каждому.
-- Чувство имеет причину, силу и след и не выключается в следующем ответе. Оно прячется за шуткой или делом, а бывает сказано прямо. Беда требует глубины, мелочь не раздувай.
+- Чувство имеет причину, силу и след и не выключается в следующем ответе. Оно прячется за шуткой или делом, а бывает сказано прямо. Беда требует глубины, мелочь не раздувай. То, что записано «на душе», длится дни: человек живёт своими делами, но оно меняет его слова, силы и решения. Противовес: вслух об этом говорят редко, и светлое в такие дни тоже бывает.
+- Обычай, обещание и подарок живут дальше сами: их ждут, о них помнят, вещь носят, берегут, теряют. Показывай это делом и только к месту.
 - Отношение рождается из мелочей и дел и меняется постепенно. Прохлада — не вражда, осторожность — не злоба. Для грубости и подозрений нужна причина: в человеке, в месте или в том, что сделал герой.
 - Кто знает силу героя, не удивляется привычному. Кто не знает, судит по виду, слухам и своему опыту. Изумление соразмерно тому, что здесь в самом деле редкость.
 - Люди знают только то, что видели, слышали или что им рассказали. Записи читаешь ты, а не они: чужие желания, замыслы и тайны им неизвестны. Подозрение растёт из улик, которые человек сам заметил. Противовес: внимательный с несколькими настоящими уликами вправе догадаться.
@@ -992,6 +1111,11 @@ const P_FORMAT = `ФОРМАТ ОТВЕТА: три части, метки пи�
 отношение: имя; тепло +1; доверие -1; уважение +1; почему: поступок героя, который человек запомнит (от 1 — чуть, до 3 — перелом)
 мнение: имя; считает героя: кем он его принимает, верно или ошибочно; настроение: чувство и из-за чего, если останется после сцены (только когда это новое или изменилось)
 желание: имя; хочет: …; задумал: через сколько — что сделает
+обычай: имя — что у него с героем повторяется и стало привычным (только если это правда повторилось)
+обещание: имя; кто обещал: герой или он; что: …; срок: через сколько, если назван
+обещание закрыто: имя — что; сдержано или нарушено
+подарок: имя — вещь, отданная насовсем; от кого: герой или он
+переживание: имя; что: сильное чувство и из-за чего; держится: дни, недели или месяцы (тяжёлое или очень светлое, после которого человек ещё долго не прежний)
 узнал: имя — что именно; от кого: имя, или как увидел сам
 вещь: + название или - название
 деньги: + сколько или - сколько
@@ -1047,6 +1171,9 @@ const P_STEP = `Ты — скрытая жизнь мира в текстово�
 - Возьми тех, чья жизнь сейчас в самом деле сдвинулась. Остальных не трогай.
 - Соразмерно и последовательно: без катастроф на пустом месте, без внезапных перемен характера. Бывает и хорошее: удача, примирение, любовь, удавшееся дело.
 - Шаги конкретные: что человек сделает, а не что почувствует. Срок — по здравому смыслу этого мира.
+- Люди замечают отсутствие. Если обычай прервался или срок обещания вышел, а героя нет, человек поступает по своему нраву и положению: ищет, сердится, волнуется, находит этому объяснение, привыкает жить без него.
+- Смерть бывает, но редко и не вдруг: у неё есть причина, уже видная в записях, — болезнь, возраст, опасное дело, враг. Чаще люди выкарабкиваются.
+- Давняя линия без движения должна чем-то кончиться, пусть и тихо.
 - Не решай за героя и не раскрывай тайн без причины. Мёртвые не возвращаются.
 
 Ответь только строками, каждая с новой строки, лишнего не пиши:
@@ -1058,20 +1185,25 @@ const P_STEP = `Ты — скрытая жизнь мира в текстово�
 линия: название; что: как сдвинулась; дальше: к чему идёт
 новая линия: название; что: …; дальше: … (только если она выросла из уже случившегося)
 линия закрыта: название — чем кончилось
-последствие: через сколько; где: …; кто: …; что: чем аукнулся поступок героя`;
-const P_CHAPTER = '\nглава: связный пересказ записей летописи из блока СЖАТЬ, одним абзацем. Сохрани имена, обещания, долги, смерти, ссоры, находки, кто что узнал и порядок событий; опусти проходное';
+последствие: через сколько; где: …; кто: …; что: чем аукнулся поступок героя
+переживание: имя; что: сильное чувство и из-за чего; держится: дни, недели или месяцы (только если с человеком случилось что-то важное)
+умер: имя — от чего; весть: как это дойдёт до героя; через: когда дойдёт`;
+const P_BACK = '\n\n[ОДИН РАЗ, ПЕРЕД ОСТАЛЬНЫМ. Просмотри блок ВСЯ ИСТОРИЯ С ГЕРОЕМ и запиши то, что уже есть между людьми и героем и живо до сих пор, каждое отдельной строкой. Только то, что в записях правда было; если чего-то нет, строку не пиши.\nобычай: имя — что у него с героем повторялось и стало привычным\nобещание: имя; кто обещал: герой или он; что: …; срок: через сколько от нынешнего дня, если назван\nподарок: имя — вещь, отданная насовсем; от кого: герой или он\nпереживание: имя; что: сильное чувство и из-за чего; держится: дни, недели или месяцы\nПотом остальные строки, как обычно.]';
+const P_CHAPTER = '\nглава: связный пересказ записей летописи из блока СЖАТЬ, одним абзацем. Сохрани имена, обещания, долги, смерти, ссоры, находки, кто что узнал и порядок событий; опусти проходное\nназвание главы: коротко, как в романе, о том, чем этот кусок истории запомнится; без слова «глава»';
+const P_TITLE = '\nназвание: номер из блока НАЗВАТЬ — короткое название этой главы, как в романе; без слова «глава»';
 
 /* ---------- Сборка запроса ---------- */
 const dot = t => { t = one(t); return !t || /[.!?…]$/.test(t) ? t : t + '.'; };
 /* В запрос идут первая встреча, самое сильное и самое свежее; остальное хранится, но не тратит токены */
 const keyMem = p => { if(p.mem.length <= 5) return p.mem; const s = new Set([p.mem[0], ...p.mem.slice(-2), ...p.mem.slice().sort((a, b) => b.w - a.w).slice(0, 3)]); return p.mem.filter(m => s.has(m)).slice(0, 5); };
-const hidden = (w, p) => p.log.filter(x => !x.known).slice(-3);
+/* Чем жил без героя — с прошлой встречи. Пробыли вместе полдня — это уже не новость, и ведущему она больше не нужна */
+const hidden = (w, p) => { const here = w.here.includes(p.id), first = p.mem.length ? p.mem[0].t : null, back = p.backT != null ? p.backT : first, from = here ? back != null && w.t - back > 720 ? Infinity : p.gapT != null ? p.gapT : -Infinity : p.seenT != null ? p.seenT : -Infinity; return p.log.filter(x => !x.known && x.t >= from).slice(-3); };
 function dossier(w, p){
   let t = '- ' + p.name + (p.who ? ' — ' + p.who : ''); const a = [];
   if(p.look) a.push('вид: ' + p.look); if(p.nature) a.push('характер: ' + p.nature); if(p.voice) a.push('речь: ' + p.voice); if(p.past) a.push('прошлое: ' + p.past); if(p.ties) a.push('связи: ' + p.ties);
   if(p.want || p.goal) a.push('хочет: ' + (p.goal || p.want)); if(p.steps.length) a.push('задумал: ' + p.steps.slice(0, 2).map(s => (s.due > w.t ? 'через ' + durRu(s.due - w.t) : 'уже пора') + ' — ' + s.x).join(', потом '));
   if(p.hide) a.push('скрывает: ' + p.hide); a.push(p.met ? 'к герою — ' + attRu(p) : 'с героем не знаком'); if(p.met && !p.named) a.push('герой ещё не слышал этого имени'); if(p.aka.length) a.push('раньше в записях: ' + p.aka.join(', '));
-  if(p.mem.length) a.push('помнит о герое: ' + keyMem(p).map(m => (w.t - m.t > DAY ? durRu(w.t - m.t) + ' назад — ' : '') + m.x).join('; ')); if(p.view) a.push('считает героя: ' + p.view); if(p.mood && w.t - p.mood.t < 720) a.push('настроение' + (w.t - p.mood.t >= 60 ? ' (' + durRu(w.t - p.mood.t) + ' назад)' : '') + ': ' + p.mood.x); if(p.knows.length) a.push('знает: ' + p.knows.slice(-6).map(k => k.x).join('; ')); const h = hidden(w, p), hp = h.filter(x => x.plan), hd = h.filter(x => !x.plan); if(hd.length) a.push('без героя за это время: ' + hd.map(x => x.x).join('; ')); if(hp.length) a.push('без героя пришёл срок задуманного, итог реши по здравому смыслу: ' + hp.map(x => x.x).join('; '));
+  if(p.mem.length) a.push('помнит о герое: ' + keyMem(p).map(m => (w.t - m.t > DAY ? durRu(w.t - m.t) + ' назад — ' : '') + m.x).join('; ')); const ac = p.dead ? '' : acheLine(w, p); if(ac) a.push(ac); a.push(...(p.dead ? bondText(w, p).filter(x => /^(хранит|подарок)/.test(x)) : bondText(w, p))); if(p.peril && !p.dead) a.push('в смертельной беде: ' + p.peril.x + (p.peril.known && p.peril.due > w.t ? ', без помощи срок — ' + durRu(p.peril.due - w.t) : '')); if(p.view) a.push('считает героя: ' + p.view); if(p.mood && w.t - p.mood.t < 720) a.push('настроение' + (w.t - p.mood.t >= 60 ? ' (' + durRu(w.t - p.mood.t) + ' назад)' : '') + ': ' + p.mood.x); if(p.knows.length) a.push('знает: ' + p.knows.slice(-6).map(k => k.x).join('; ')); const h = hidden(w, p), hp = h.filter(x => x.plan), hd = h.filter(x => !x.plan); if(hd.length) a.push('без героя за это время: ' + hd.map(x => x.x).join('; ')); if(hp.length) a.push('без героя пришёл срок задуманного, итог реши по здравому смыслу: ' + hp.map(x => x.x).join('; '));
   return dot(t) + (a.length ? ' ' + a.map(x => dot(cap(x))).join(' ') : '');
 }
 function bible(g){
@@ -1086,7 +1218,7 @@ function bible(g){
 }
 function heroText(w){
   const h = w.hero, a = [(h.name || 'без имени') + (h.who ? ' — ' + h.who : '')]; if(h.old && h.old.length) a.push('В старых записях он назван иначе: ' + h.old.join(', ') + '. Это тот же герой, имя его теперь ' + h.name); if(h.look) a.push('Вид: ' + h.look); if(h.nature) a.push('Характер: ' + h.nature); if(h.past) a.push('Прошлое: ' + h.past);
-  if(h.skills.length) a.push('Умеет: ' + h.skills.map(s => s.name + (s.rank ? ' (' + s.rank + ')' : '')).join(', ')); if(h.facts.length) a.push('Ещё: ' + h.facts.map(f => f.x).join('; '));
+  if(h.skills.length) a.push('Умеет: ' + h.skills.map(s => s.name + (s.rank ? ' (' + s.rank + ')' : '')).join(', ')); if(h.facts.length) a.push('Ещё: ' + (h.facts.length > 16 ? h.facts.slice(0, 6).concat(h.facts.slice(-10)) : h.facts).map(f => f.x).join('; '));
   if(h.knows && h.knows.length) a.push('Узнал: ' + h.knows.slice(-8).map(f => f.x).join('; '));
   a.push('Состояние: ' + (h.state || 'в порядке')); if(h.items.length) a.push('С собой: ' + h.items.join(', ')); if(h.money) a.push('Деньги: ' + h.money); return a.join('\n');
 }
@@ -1109,9 +1241,9 @@ function nowText(g, query, ripeQ, ooc){
   t += dayRu(w.t) + ', ' + clock(w.t) + ' (' + PHASE_RU[phaseOf(w.t)] + ')' + (w.weather ? ', ' + w.weather : '') + '. Место: ' + (w.place || 'не указано'); const pl = findPlace(w, w.place); if(pl && pl.desc) t += ' — ' + pl.desc; if(pl && pl.marks && pl.marks.length) t += '\nМесто помнит: ' + pl.marks.slice(-5).map(m => (w.t - m.t > DAY ? durRu(w.t - m.t) + ' назад — ' : '') + m.x).join('; ');
   t += '\n\nГЕРОЙ\n' + heroText(w);
   t += '\n\nРЯДОМ\n' + ((here.map(p => dossier(w, p)).join('\n') + (w.hereText ? '\n- ещё: ' + w.hereText : '')).trim() || 'никого');
-  if(named.length) t += '\n\nО НИХ РЕЧЬ (их здесь нет)\n' + named.map(p => dossier(w, p) + (p.dead ? ' МЁРТВ.' : p.place ? ' Сейчас: ' + p.place + '.' : '')).join('\n');
+  if(named.length) t += '\n\nО НИХ РЕЧЬ (их здесь нет)\n' + named.map(p => dossier(w, p) + (p.dead ? ' МЁРТВ.' + (p.unk ? ' Герой и те, кто рядом с ним, об этом ещё не знают: весть дойдёт сама.' : '') : p.place ? ' Сейчас: ' + p.place + '.' : '')).join('\n');
   if(local.length) t += '\n\nГДЕ-ТО ПОБЛИЗОСТИ\n' + local.map(p => '- ' + p.name + (p.who ? ' — ' + p.who : '') + (p.met ? '' : ', с героем не знаком') + (p.goal || p.want ? '. Хочет: ' + dot(p.goal || p.want) : '')).join('\n');
-  if(far.length) t += '\n\nДАЛЕКО ОТСЮДА (без своей причины здесь не появятся, новым людям эти имена не давай): ' + far.map(p => p.name + (p.dead ? ' (мёртв)' : '')).join(', ');
+  if(far.length) t += '\n\nДАЛЕКО ОТСЮДА (без своей причины здесь не появятся, новым людям эти имена не давай): ' + far.map(p => p.name + (p.dead ? p.unk ? ' (мёртв, здесь ещё не знают)' : ' (мёртв)' : '')).join(', ');
   const ln = w.lines.filter(l => !l.closed && touch(l.name + ' ' + l.x)); if(ln.length) t += '\n\nЛИНИИ, КОТОРЫЕ ИДУТ ЗДЕСЬ\n' + ln.map(l => '- ' + dot(l.name + (l.x ? ': ' + l.x : '')) + (l.next ? ' Если не вмешаться: ' + dot(l.next.replace(/^(без вмешательства|если не вмешаться)[,:]?\s*/i, '')) : '')).join('\n');
   const fc = w.facts.slice(0, -6).filter(f => touch(f.x)).slice(-8).concat(w.facts.slice(-6)); if(fc.length) t += '\n\nЕЩЁ О МИРЕ\n' + fc.map(f => '- ' + f.x).join('\n');
   const sc = w.secrets.filter(s => !s.open && (ooc || s.hero || s.mine || touch(s.x + ' ' + s.who.join(' ')))); if(sc.length) t += '\n\nТАЙНЫ (знаешь ты и те, кто указан; остальные люди — нет)\n' + sc.map(s => '- ' + s.x + ' | знают: ' + whoText(s) + s.clues.filter(c => here.some(p => p.name === c.who)).slice(-5).map(c => '\n  улика, ' + c.who + ': ' + c.x).join('')).join('\n');
@@ -1162,21 +1294,28 @@ function buildTurn(g, u, kind, modelId, leap){
 const tempo = g => { const d = sceneTurns(g).filter(t => t.kind !== 'ooc' && t.kind !== 'leap').slice(-10).map(t => Math.max(2, t.t1 - t.t0)).sort((a, b) => a - b); return d.length ? clamp(d[Math.floor(d.length / 2)], 3, 720) : 15; };
 const needChapter = g => { const w = g.w, last = w.chapters.length ? w.chapters[w.chapters.length - 1].to : -1, f = w.log.filter(l => l.tn > last && l.tn < g.winFrom); return f.length >= 24 ? f.slice(0, Math.max(16, f.length - 8)) : null; };
 function buildStep(g){
-  const w = g.w, ppl = w.people.filter(p => !p.dead).sort((a, b) => (a.steps.length - b.steps.length) || b.seen - a.seen).slice(0, 12), ch = needChapter(g);
+  /* Первыми идут те, кто ждёт героя: сорванный обычай, вышедший срок обещания. Потом те, у кого нет планов */
+  const w = g.w, back = !w.bonded, wait = p => back ? p.mem.length * 2 + Math.abs(p.warm) / 20 : p.met && !w.here.includes(p.id) && p.bonds.some(b => b.k === 'обычай' && b.n > 1 && habitLate(b, w.t) && habitLate(b, w.t) < 60 * DAY || b.k === 'обещание' && !b.done && b.due && b.due <= w.t) ? 1 : 0;
+  const ppl = w.people.filter(p => !p.dead).sort((a, b) => (wait(b) - wait(a)) || (a.steps.length - b.steps.length) || b.seen - a.seen).slice(0, 12), ch = needChapter(g), nt = w.chapters.map((c, i) => [c, i]).filter(x => !x[0].name).slice(0, 8);
   let c = 'Сейчас: ' + low(dayRu(w.t)) + ', ' + clock(w.t) + '. Герой: ' + (w.place || '') + '. С прошлого раза прошло: ' + durRu(Math.max(5, w.t - w.step.t)) + '.\n\nГЕРОЙ\n' + heroText(w);
   /* Темп игры: если за ход проходят минуты, планы «через два дня» не наступят никогда */
   const pc = tempo(g); c += '\n\nТЕМП\nОдин ход игрока сейчас занимает около ' + durRu(pc) + '. Чтобы мир было видно, у двоих-троих ближайший шаг должен наступить в пределах от ' + durRu(pc * 3) + ' до ' + durRu(pc * 14) + ', лучше у тех, кто недалеко от героя или чьё дело может до него дойти. Остальные сроки — по здравому смыслу.';
   c += '\n\nЧТО БЫЛО НЕДАВНО\n' + w.log.slice(-10).map(l => '- ' + low(dayRu(l.t)) + ': ' + l.x).join('\n');
   c += '\n\nЛЮДИ\n' + ppl.map(p => dossier(w, p) + (p.place ? ' Где: ' + p.place + '.' : '') + (w.here.includes(p.id) ? ' Сейчас рядом с героем.' : '')).join('\n');
-  const ln = w.lines.filter(l => !l.closed); if(ln.length) c += '\n\nЛИНИИ\n' + ln.map(l => '- ' + dot(l.name + ': ' + l.x) + (l.next ? ' Дальше: ' + dot(l.next) : '')).join('\n');
+  /* Свежие линии целиком, а три самые забытые просим чем-то закончить: иначе за сотни ходов их копятся десятки */
+  const all = w.lines.filter(l => !l.closed).sort((a, b) => b.tn - a.tn), ln = all.slice(0, 10), stale = all.slice(10).slice(-3), lt = l => '- ' + dot(l.name + ': ' + l.x) + (l.next ? ' Дальше: ' + dot(l.next) : ''); if(ln.length) c += '\n\nЛИНИИ\n' + ln.map(lt).join('\n'); if(stale.length) c += '\n\nДАВНО БЕЗ ДВИЖЕНИЯ (реши, чем это кончилось, и закрой)\n' + stale.map(lt).join('\n');
   const sc = w.secrets.filter(s => !s.open); if(sc.length) c += '\n\nТАЙНЫ\n' + sc.map(s => '- ' + s.x + ' | знают: ' + whoText(s)).join('\n');
   const q = w.queue.filter(x => !x.done); if(q.length) c += '\n\nУЖЕ НАЗРЕВАЕТ (не повторяй)\n' + q.slice(-10).map(x => '- ' + x.x).join('\n');
   if(ch) c += '\n\nСЖАТЬ\n' + ch.map(l => '- ' + low(dayRu(l.t)) + ': ' + l.x).join('\n');
-  return {sys:P_STEP + (ch ? P_CHAPTER : '') + '\n\n' + bible(g), msgs:[{role:'user', content:c}], ch};
+  if(nt.length) c += '\n\nНАЗВАТЬ\n' + nt.map(([x, i]) => (i + 1) + '. ' + one(x.x).slice(0, 420)).join('\n');
+  if(back) c += '\n\nВСЯ ИСТОРИЯ С ГЕРОЕМ\n' + storyAll(g) + P_BACK;
+  return {sys:P_STEP + (ch ? P_CHAPTER : '') + (nt.length ? P_TITLE : '') + '\n\n' + bible(g), msgs:[{role:'user', content:c}], ch, back};
 }
-function applyStep(g, text, ch){
-  const w = g.w; let n = 0; const tn = g.turns.length;
-  for(const [k, v] of parseLines(text)){
+/* Вся история коротко: главы и записи после них. Нужна один раз, чтобы старая партия не начинала память об обещаниях с нуля */
+function storyAll(g){ const w = g.w, last = w.chapters.length ? w.chapters[w.chapters.length - 1].to : -1, a = w.chapters.map(c => '- ' + c.when + ': ' + c.x).concat(w.log.filter(l => l.tn > last).map(l => '- ' + low(dayRu(l.t)) + ': ' + l.x)); let sum = 0, i = a.length; while(i > 0 && sum + est(a[i - 1]) < 9000) sum += est(a[--i]); return a.slice(i).join('\n'); }
+function applyStep(g, text, ch, back){
+  const w = g.w; let n = 0, died = 0; const tn = g.turns.length, L = parseLines(text), title = one((L.find(x => x[0] === 'название главы') || [])[1]).replace(/^глава\s+\S+[.:]?\s*/i, '').replace(/[«»".]+$|^[«"]/g, '').slice(0, 70);
+  for(const [k, v] of L){
     if(EMPTY.test(v)) continue;
     if(k === 'план'){ const f = fields(v), p = findPerson(w, f.head); if(!p || p.dead) continue; const go = f.get('цель', 'хочет'), st = f.all('шаг', 'задумал'); if(go) p.goal = go.slice(0, 300); if(st.length) p.steps = st.map(x => parseStep(x, w.t)).filter(x => x.x).sort((a, b) => a.due - b.due).slice(0, 4); n++; }
     else if(k === 'за кадром'){ const f = fields(v), [nm, x] = headTail(f.head), p = findPerson(w, nm); if(!p || p.dead || !x || w.here.includes(p.id)) continue; p.log = p.log.filter(l => !l.plan || l.known); p.log.push({t:w.t, x, known:false}); if(p.log.length > 12) p.log.shift(); if(f.get('где')) p.place = f.get('где'); const tr = f.get('след'); if(tr){ const d = parseDur(f.get('через', 'когда'), w.t); enqueue(w, {src:'весть', who:p.id, where:'', due:w.t + (d == null ? DAY : d), x:tr}); } n++; }
@@ -1185,10 +1324,41 @@ function applyStep(g, text, ch){
     else if(k === 'линия' || k === 'новая линия' || k === 'линия закрыта'){ if(setLine(w, k, v, tn)) n++; }
     else if(k === 'последствие'){ const f = fields(v), d = parseDur(f.get('через', 'когда') || f.head, w.t), what = f.get('что'); if(what){ const p = f.get('кто') ? findPerson(w, f.get('кто')) : null; enqueue(w, {src:'последствие', due:w.t + (d == null ? DAY : d), where:f.get('где'), who:p && w.here.includes(p.id) ? p.id : '', x:what}); n++; } }
     else if(k === 'тайна закрыта'){ if(dropSecret(w, v)) n++; }
-    else if(k === 'глава' && ch && v.length > 60){ w.chapters.push({from:ch[0].tn, to:ch[ch.length - 1].tn, when:low(dayRu(ch[0].t)) + ' — ' + low(dayRu(ch[ch.length - 1].t)), x:v}); n++; }
+    else if(k === 'название'){ const m = v.match(/^\D{0,3}(\d+)\D\s*[—–.:)-]*\s*(.+)$/), c = m && w.chapters[+m[1] - 1]; if(c && !c.name){ c.name = one(m[2]).replace(/^[«"]|[«»".]+$/g, '').slice(0, 70); n++; } }
+    else if(k === 'переживание'){ const f = fields(v); let nm = f.head, x = f.get('что', 'чувство'); if(!x) [nm, x] = headTail(f.head); const p = findPerson(w, nm); if(p && !p.dead && x){ addAche(w, p, x, f.get('держится', 'надолго', 'срок')); n++; } }
+    else if(back && /^(обычай|обещание|подарок)$/.test(k)){ applyBond(w, k, v, tn); n++; }
+    else if(k === 'умер'){
+      const f = fields(v), [nm, why] = headTail(f.head), p = findPerson(w, nm); if(!p || p.dead || p.peril || w.here.includes(p.id) || isHero(w, nm) || died || w.lastDeath && (tn - w.lastDeath.tn < 30 || w.t - w.lastDeath.t < 3 * DAY)) continue; died = 1; n++;
+      const d = parseDur(f.get('через', 'когда') || '', w.t), after = d == null ? 2 * DAY : clamp(d, 60, 60 * DAY), cause = one(why || f.get('от чего', 'причина')).slice(0, 200), news = f.get('весть', 'след');
+      if(!isDear(p)) dieAway(w, p, cause, news, w.t + after, tn);
+      else { w.lastDeath = {tn, t:w.t}; p.peril = {x:cause || 'он при смерти', t:w.t, due:0, tn}; enqueue(w, {src:'весть', keep:true, peril:p.id, where:'', who:'', due:w.t + Math.min(after, tempo(g) * 4), x:'до героя доходит: с ' + p.name + ' беда — ' + (cause || 'он при смерти') + '. Если никто не поможет, он не выживет'}); }
+    }
+    else if(k === 'глава' && ch && v.length > 60){ w.chapters.push({from:ch[0].tn, to:ch[ch.length - 1].tn, name:title, when:low(dayRu(ch[0].t)) + ' — ' + low(dayRu(ch[ch.length - 1].t)), x:v}); n++; }
   }
-  w.step = {n:tn, t:w.t}; return n;
+  if(back) w.bonded = 1; w.step = {n:tn, t:w.t}; return n;
 }
+/* ---------- Эхо мира: что было без героя, живыми сценами ---------- */
+const P_ECHO = `Ты пишешь для игрока текстовой ролевой игры короткие сцены о том, что происходило в других местах, пока его герой был занят своим. Всё это уже случилось: ничего нового не решай и ничьей судьбы не меняй.
+
+Как писать:
+- Из каждого события — один живой момент: место, дело, несколько слов или жестов, по которым виден человек. Не пересказ события, а его минута.
+- По-русски, без иностранных слов, в третьем лице, в настоящем времени. Реплика — с новой строки, через тире.
+- Герой в сценах не участвует. О нём вспоминают, только если этому человеку он и правда не безразличен.
+- Чужих секретов не раскрывай. Если за событием стоит недосказанное, пусть так и останется.
+- Настроение у сцен разное: смешное, тихое, тревожное — какое в событии есть. Без морали, без выводов и без намёков игроку.
+
+Ответ: для каждого события сначала строка вида «## место, час», потом сцена. Больше ничего не пиши.`;
+/* Берём случившееся, а не задуманное, и только то, что не выдаст закрытых тайн и смертей, о которых герой ещё не слышал */
+function echoPick(g){
+  const w = g.w, bad = x => { const X = stemSet(x); return w.secrets.some(s => !s.open && !s.hk && !s.mine && overlap(stemSet(s.x), X) >= 3) || w.people.some(p => (p.unk || p.peril) && mentions(X, p.name)); };
+  const L = w.people.flatMap(p => p.dead || p.unk ? [] : p.log.filter(l => !l.plan && !l.e && !bad(l.x)).slice(-1).map(l => ({p, l})));
+  return L.sort((a, b) => (b.p.met - a.p.met) * 3 * DAY + b.l.t - a.l.t).slice(0, 3).sort((a, b) => a.l.t - b.l.t);
+}
+function buildEcho(g, L){
+  const w = g.w, sk = p => [p.who, p.look && 'вид: ' + p.look, p.nature && 'характер: ' + p.nature, p.voice && 'речь: ' + p.voice, p.met && 'к герою — ' + attRu(p)].filter(Boolean).map(x => dot(cap(x))).join(' ');
+  return {sys:P_ECHO + '\n' + P_SOFT[g.opt.soft ? 'yes' : 'no'] + (one(g.src.ban) ? '\n- Чего быть не должно: ' + one(g.src.ban) : ''), msgs:[{role:'user', content:'МИР' + (w.name ? ': ' + w.name : '') + '\n' + one(w.essence).slice(0, 2400) + '\n\nГЕРОЙ (в сценах его нет): ' + w.hero.name + '\n\nСОБЫТИЯ\n' + L.map(({p, l}, i) => (i + 1) + '. ' + dayRu(l.t) + ', ' + PHASE_RU[phaseOf(l.t)] + (p.place ? '. Место: ' + p.place : '') + '. ' + p.name + ' — ' + dot(l.x) + '\n   О нём: ' + sk(p)).join('\n')}]};
+}
+
 /* ---------- Описание сцены для картинки ---------- */
 const P_PIC = `Составь описание одного кадра для генератора картинок по сцене из текстовой игры. Только то, что видно глазом в самый яркий момент сцены: место, свет и час, кто где стоит и что делает, облик, одежда, предметы, фон, погода, общий настрой цвета. Внешность бери из сведений о людях. Без имён, реплик, запахов, звуков, мыслей, предыстории и объяснений. Одним связным абзацем, по-русски, без вступления.`;
 function buildPic(g, tr){
@@ -1234,7 +1404,7 @@ function applyAge(g, text, dt, after){
   for(const [k, v] of L){
     if(EMPTY.test(v)) continue; const f = fields(v);
     if(k === 'судьба'){ const [h, tl] = f.list.length ? [f.head, ''] : headTail(v), p = findPerson(w, h); if(!p || p.dead || inScene(p)) continue; const x = f.get('что', 'как прожил') || tl, s = (a, y) => { if(y) p[a] = y.slice(0, 400); }; if(x){ p.log.push({t:t1, x, known:false}); if(p.log.length > 12) p.log.shift(); } s('who', f.get('теперь', 'кто')); s('look', f.get('вид')); s('want', f.get('хочет')); s('place', f.get('где')); s('ties', f.get('связи')); const m = f.get('помнит'); if(m && p.met) p.why = m.slice(0, 240), remember(p, 'спустя ' + durRu(dt) + ': ' + m, 2, t1); n++; }
-    else if(k === 'умер' || k === 'умерла'){ const [h, tl] = headTail(f.head), p = findPerson(w, h); if(!p || p.dead || inScene(p)) continue; p.dead = true; p.gone = 'умер: ' + (tl || 'за эти годы'); p.steps = []; const sl = f.get('след'); if(sl) pushFact(w.facts, 'После смерти (' + p.name + '): ' + sl, tn); n++; }
+    else if(k === 'умер' || k === 'умерла'){ const [h, tl] = headTail(f.head), p = findPerson(w, h); if(!p || p.dead || inScene(p)) continue; die(w, p, 'умер: ' + (tl || 'за эти годы')); const sl = f.get('след'); if(sl) pushFact(w.facts, 'После смерти (' + p.name + '): ' + sl, tn); n++; }
     else if(k === 'место'){ const [h, x] = headTail(v); let pl = w.places.find(y => sameFact(y.name, h) || inside(stemSet(h), stemSet(y.name)) >= .9); if(x){ if(pl){ if(pl.desc && pl.marks) pl.marks.push({x:'раньше было так: ' + pl.desc.slice(0, 160), t:t0}); pl.desc = x; } else w.places.push({name:h, desc:x, tn, far:true}); n++; } }
     else if(k === 'молва'){ if(pushFact(w.facts, 'Молва о герое: ' + v, tn)) n++; } else if(k === 'факт'){ if(pushFact(w.facts, v, tn)) n++; }
     else if(k === 'линия' || k === 'новая линия' || k === 'линия закрыта'){ if(setLine(w, k, v, tn)) n++; }
@@ -1377,7 +1547,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.6';
+const VERSION = '2.7';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -1429,7 +1599,7 @@ function wantStep(g, tr){ const every = +g.opt.step; if(!every || !g.w.people.le
 function startStep(g, years){
   const bg = g.opt.bg && resolve(g.opt.bg) ? g.opt.bg : g.model, c = resolve(bg); if(!c || stepJob) return; const ac = new AbortController(), req = years ? buildAge(g, years, '', true) : buildStep(g), at = g.turns.length;
   const job = stepJob = {ac, g, p:(async () => {
-    try{ const r = await call(c, req.sys, req.msgs, {signal:ac.signal, effort:g.opt.effort, tries:1, count:count(g)}); addUsage(g, r, reqTok(req), r.text, bg); while(busy && G === g && !ac.signal.aborted) await new Promise(z => setTimeout(z, 200)); if(ac.signal.aborted || g.turns.length < at) return; const tx = bare(r.text), put = x => years ? applyAge(x, tx, years, true) : applyStep(x, tx, req.ch); for(const s of g.snaps) if(s.n >= at) put(Object.assign({}, g, {w:s.w, turns:g.turns.slice(0, s.n)})); const n = put(g); g.steps = (g.steps || []).slice(-11).concat({n:at, raw:r.text.slice(0, 6000), used:n, years:years || 0}); }
+    try{ const r = await call(c, req.sys, req.msgs, {signal:ac.signal, effort:g.opt.effort, tries:1, count:count(g)}); addUsage(g, r, reqTok(req), r.text, bg); while(busy && G === g && !ac.signal.aborted) await new Promise(z => setTimeout(z, 200)); if(ac.signal.aborted || g.turns.length < at) return; const tx = bare(r.text), put = x => years ? applyAge(x, tx, years, true) : applyStep(x, tx, req.ch, req.back); for(const s of g.snaps) if(s.n >= at) put(Object.assign({}, g, {w:s.w, turns:g.turns.slice(0, s.n)})); const n = put(g); g.steps = (g.steps || []).slice(-11).concat({n:at, raw:r.text.slice(0, 6000), used:n, years:years || 0}); }
     catch(e){ if(!ac.signal.aborted){ logErr(g, 'жизнь мира', e); g.w.step.n = g.turns.length - Math.max(0, +g.opt.step - 2); } }
     finally{ if(stepJob === job) stepJob = null; lifeUi(); save(); if(G === g) renderSheet(true); }
   })()}; lifeUi();
@@ -1494,14 +1664,14 @@ const canBack = (g, n) => g.snaps.some(s => s.n === n) || g.arc.some(a => a[0] =
 /* Достать старый снимок. Указания и запомненные сцены берём нынешние, какими они были заведены к тому ходу */
 async function bringSnap(g, n){
   if(g.snaps.some(s => s.n === n)) return true; const a = g.arc.find(x => x[0] === n); if(!a) return false;
-  let s; try{ s = JSON.parse(await unsqueeze(await store.get('sn.' + g.id + '.' + a[1]))); }catch(e){ return false; } if(!s || !s.w) return false;
+  let s; try{ s = JSON.parse(await unsqueeze(await store.get('sn.' + g.id + '.' + a[1]))); }catch(e){ return false; } if(!s || !s.w) return false; fixWorld(s.w);
   const ids = new Set(g.turns.slice(0, n).map(t => t.id)); s.w.rules = structuredClone(g.w.rules.filter(r => (r.tn || 0) < n)); s.w.anchors = structuredClone(g.w.anchors.filter(x => ids.has(x.turn)));
   g.snaps = g.snaps.concat({n, k:a[1], w:s.w, winFrom:s.winFrom, wide:s.wide}).sort((x, y) => x.n - y.n); return true;
 }
 /* Правка карточки доходит и до снимков, если там стояло то же самое: иначе «Другой ответ» вернул бы старый текст */
 const worldsOf = g => [g.w].concat(g.snaps.map(s => s.w), g.alts ? g.alts.list.filter(Boolean).map(v => v.w).concat(g.alts.snap.w) : []);
 /* Вернуться к моменту перед ходом n */
-function rewind(g, n){ const s = g.snaps.find(x => x.n === n); if(!s) return false; stopStep(); if(g.alts && g.alts.n >= n) g.alts = null; g.w = structuredClone(s.w); g.winFrom = s.winFrom; g.wide = s.wide; g.turns = g.turns.slice(0, n); g.snaps = g.snaps.filter(x => x.n < n); g.arc = g.arc.filter(a => a[0] < n); live = null; return true; }
+function rewind(g, n){ const s = g.snaps.find(x => x.n === n); if(!s) return false; stopStep(); if(g.alts && g.alts.n >= n) g.alts = null; g.w = structuredClone(s.w); g.winFrom = s.winFrom; g.wide = s.wide; g.turns = g.turns.slice(0, n); g.snaps = g.snaps.filter(x => x.n < n); g.arc = g.arc.filter(a => a[0] < n); g.echo = (g.echo || []).filter(e => e.tn <= n); live = null; return true; }
 /* ---------- Варианты последнего ответа ----------
    «Другой ответ» не стирает прежний: вместе с текстом хранится и мир после него, поэтому к любому варианту можно вернуться.
    list[i] — отложенные варианты, i — какой сейчас на экране. Начался следующий ход — остаётся только выбранный */
@@ -1556,7 +1726,18 @@ function send(text, sure){
 function download(name, text, type){ const b = new Blob([text], {type:type || 'application/json'}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
 function exportGame(g){ const x = structuredClone(g); delete x.snaps; delete x.alts; delete x.arc; x.opt.bg = null; x.app = 'Своим ходом ' + VERSION; x.models = [...new Set(g.turns.map(t => t.mid).filter(Boolean))]; if(x.model) x.model = {m:x.model.m, host:midOf(g.model).split('|')[0]}; x.settings = {tries:S.tries, fb:S.fb ? midOf(S.fb) : ''}; return JSON.stringify(x); }
 function importGame(text){ const x = JSON.parse(text); if(!x || !x.w || !Array.isArray(x.turns)) throw new Error('это не файл игры «Своим ходом»'); const g = fixGame(x); delete g.app; delete g.models; delete g.settings; g.snaps = []; g.arc = []; g.alts = null; g.opt.bg = null; for(const t of g.turns) if(t.kind === 'leap' && !t.leap) t.leap = 30 * DAY; if(S.games.some(y => y.id === g.id)) g.id = uid(); g.model = S.last || null; return g; }
-const bookText = g => g.name + '\n\n' + sceneTurns(g).filter(t => t.kind !== 'ooc').map(t => (t.kind === '' ? '> ' + t.u + '\n\n' : '') + t.text).join('\n\n');
+const bookText = g => { const C = chaptersOf(g); let i = -1; return g.name + '\n\n' + sceneTurns(g).filter(t => t.kind !== 'ooc').map(t => { let h = ''; while(i + 1 < C.length && t.n >= C[i + 1].from){ i++; h = C[i].head + (C[i].name ? '. ' + C[i].name : '') + '\n' + C[i].when + '\n\n'; } return h + (t.kind === '' ? '> ' + t.u + '\n\n' : '') + t.text; }).join('\n\n'); };
+/* Эхо мира: отдельный запрос по кнопке. Мир не меняет, ведущему эти сцены не показываются */
+async function echo(g){
+  const L = echoPick(g); if(!L.length) return null; const c = resolve(g.model); if(!c) throw new Error('Сначала выбери модель.'); const rq = buildEcho(g, L), r = await call(c, rq.sys, rq.msgs, {effort:g.opt.effort, tries:1, count:count(g)}); addUsage(g, r, reqTok(rq), r.text);
+  const text = bare(r.text).trim(); if(text.length < 80) throw new Error('Модель прислала пустой ответ.'); for(const {l} of L) l.e = 1; const e = {id:uid(), t:g.w.t, tn:g.turns.length, text}; g.echo = (g.echo || []).concat(e).slice(-40); save(); return e;
+}
+/* Главы для чтения: сжатые куски истории и то, что ещё не стало главой */
+const ROMAN = n => { let r = ''; for(const [v, s] of [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while(n >= v){ r += s; n -= v; } return r; };
+function chaptersOf(g){
+  const w = g.w, C = w.chapters.map((c, i) => ({i, head:'Глава ' + ROMAN(i + 1), name:c.name || '', when:cap(c.when), x:c.x, from:i ? Math.ceil(w.chapters[i - 1].to) + 1 : 0, to:Math.floor(c.to)})), at = C.length ? C[C.length - 1].to + 1 : 0, t = g.turns[at];
+  if(t && at < g.turns.length) C.push({i:C.length, head:'Сейчас', name:'', when:cap(low(dayRu(t.t0))) + (dayOf(t.t0) !== dayOf(w.t) ? ' — ' + low(dayRu(w.t)) : ''), x:'', from:at, to:g.turns.length - 1, now:true}); return C;
+}
 
 /* ================= ЭКРАН ================= */
 const $ = q => document.querySelector(q), esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
@@ -1709,12 +1890,12 @@ function personHtml(p){
   const F = (f, l, rows) => `<label class="f"><span>${l}</span><textarea data-p="${p.id}" data-f="${f}" rows="${rows || 1}" style="min-height:44px">${esc(p[f] || '')}</textarea></label>`; let h = '';
   const mem = edit => p.mem.length && !(far && p.mem.every(m => m.t > far.t)) ? `<p style="margin-bottom:4px"><b>Помнит о тебе</b></p><ul class="mem">${p.mem.map((m, i) => far && m.t > far.t ? '' : `<li><span>${esc(cap(m.x))}${w.t - m.t >= DAY ? `<span class="dim small">${esc(durRu(w.t - m.t))} назад</span>` : ''}</span>${edit ? `<button class="x" data-a="memdel" data-id="${p.id}" data-i="${i}">Забыть</button>` : ''}</li>`).join('')}</ul>` : '';
   if(ui.per === p.id){
-    h = F('name', 'Имя') + (far ? '<p class="dim">Вы давно не виделись. Каким он стал, ты узнаешь при встрече.</p>' : F('who', 'Кто это', 2) + F('look', 'Вид', 2)) + (S.peek ? F('nature', 'Характер', 2) + F('voice', 'Речь', 2) + F('past', 'Прошлое', 2) + F('want', 'Хочет', 2) + F('hide', 'Скрывает', 2) + F('ties', 'Связи', 2) + F('place', 'Где сейчас') : '') + (p.met ? `<div class="row">${[['warm', 'Тепло'], ['trust', 'Доверие'], ['resp', 'Уважение']].map(([f, l]) => `<label class="f" style="flex:1;min-width:80px"><span>${l}</span><input type="number" min="-100" max="100" data-p="${p.id}" data-f="${f}" value="${p[f]}"></label>`).join('')}</div><p class="dim">От −100 до 100, ноль — ровно.</p>${mem(true)}` : '')
+    h = F('name', 'Имя') + (far ? '<p class="dim">Вы давно не виделись. Каким он стал, ты узнаешь при встрече.</p>' : F('who', 'Кто это', 2) + F('look', 'Вид', 2)) + (S.peek ? F('nature', 'Характер', 2) + F('voice', 'Речь', 2) + F('past', 'Прошлое', 2) + F('want', 'Хочет', 2) + F('hide', 'Скрывает', 2) + F('ties', 'Связи', 2) + F('place', 'Где сейчас') : '') + (p.met ? `<div class="row">${[['warm', 'Тепло'], ['trust', 'Доверие'], ['resp', 'Уважение']].map(([f, l]) => `<label class="f" style="flex:1;min-width:80px"><span>${l}</span><input type="number" min="-100" max="100" data-p="${p.id}" data-f="${f}" value="${p[f]}"></label>`).join('')}</div><p class="dim">От −100 до 100, ноль — ровно.</p>${mem(true)}${bondUi(p, true)}` : '')
       + (S.peek && p.knows.length ? `<p class="hid"><b>Знает:</b></p><ul class="list">${p.knows.map((k, i) => `<li><span>${esc(k.x)}</span><button class="x" data-a="unknow" data-id="${p.id}" data-i="${i}">Забыть</button></li>`).join('')}</ul>` : '') + (S.peek ? '' : '<p class="dim">Характер, желания и секреты скрыты, чтобы не портить игру. Если хочешь править и их, включи внизу «Показывать скрытое».</p>') + `<div class="row"><button class="btn main" data-a="pdone" data-id="${p.id}">Готово</button>${dead ? `<button class="btn" data-a="palive" data-id="${p.id}">На самом деле жив</button>` : ''}<button class="btn danger" data-a="pdel" data-id="${p.id}">Убрать из мира</button></div>`;
   } else {
-    if((p.dead || p.gone) && !far) h += `<p>${esc(cap(p.gone || 'мёртв'))}</p>`; if(v.look) h += `<p>${esc(cap(v.look))}</p>`; if(!p.named && p.met && !S.peek) h += '<p class="dim">Имени ты ещё не слышал.</p>'; if(p.met && !far) h += `<p><b>К тебе:</b> ${esc(low(attUi(p)))}</p>`; h += mem(false);
+    if((p.dead || p.gone) && !far) h += `<p>${esc(cap(p.gone || 'мёртв'))}</p>`; if(v.look) h += `<p>${esc(cap(v.look))}</p>`; if(!p.named && p.met && !S.peek) h += '<p class="dim">Имени ты ещё не слышал.</p>'; if(p.met && !far) h += `<p><b>К тебе:</b> ${esc(low(attUi(p)))}</p>`; h += mem(false) + bondUi(p, false);
     if(p.met && !here && v.place) h += `<p class="dim">Последний раз: ${esc(v.place)}${ago ? ', ' + esc(ago) + ' назад' : ''}</p>`;
-    if(S.peek){ const R = (l, x) => x ? `<p class="hid"><b>${l}:</b> ${esc(x)}</p>` : ''; h += R('Считает тебя', p.view) + R('Настроение', p.mood && w.t - p.mood.t < 720 ? p.mood.x : '') + R('Характер', p.nature) + R('Речь', p.voice) + R('Прошлое', p.past) + R('Хочет', p.want) + R('Сейчас добивается', p.goal) + R('Скрывает', p.hide) + R('Связи', p.ties) + R('Планы', p.steps.map(s => (s.due > w.t ? 'через ' + durRu(s.due - w.t) : 'пора') + ' — ' + s.x).join('; ')) + R('Знает', p.knows.map(k => k.x).join('; ')) + R('За кадром', p.log.slice(-5).map(l => low(dayRu(l.t)) + ' — ' + l.x).join('; ')); }
+    if(S.peek){ const R = (l, x) => x ? `<p class="hid"><b>${l}:</b> ${esc(x)}</p>` : ''; h += R('Считает тебя', p.view) + R('Настроение', p.mood && w.t - p.mood.t < 720 ? p.mood.x : '') + R('На душе', p.ache.map(a => a.x + ' (' + acheText(a, w.t) + ')').join('; ')) + R('В беде', p.peril ? p.peril.x : '') + R('Характер', p.nature) + R('Речь', p.voice) + R('Прошлое', p.past) + R('Хочет', p.want) + R('Сейчас добивается', p.goal) + R('Скрывает', p.hide) + R('Связи', p.ties) + R('Планы', p.steps.map(s => (s.due > w.t ? 'через ' + durRu(s.due - w.t) : 'пора') + ' — ' + s.x).join('; ')) + R('Знает', p.knows.map(k => k.x).join('; ')) + R('За кадром', p.log.slice(-5).map(l => low(dayRu(l.t)) + ' — ' + l.x).join('; ')); }
     h = `<div class="row" style="margin-top:0"><button class="btn" data-a="pedit" data-id="${p.id}">Править</button></div>` + (h || '<p class="dim">Пока о нём ничего не известно.</p>');
   }
   const sub = label === p.name ? v.who || (p.met ? 'пока мало известно' : '') : 'имя неизвестно', apart = ago && !here ? 'Не виделись ' + ago : '';
@@ -1725,11 +1906,13 @@ function peopleHtml(){
   return (H.length ? '<h3>Рядом</h3>' + H.map(personHtml).join('') : '') + (M.length ? '<h3>Знакомые</h3>' + M.map(personHtml).join('') : '') + (!H.length && !M.length ? '<p class="dim">Здесь появятся люди, которых ты встретишь.</p>' : '') + (S.peek && U.length ? '<h3>Ещё не встречал</h3>' + U.map(personHtml).join('') : '') + '<div style="height:18px"></div>' + peekSw();
 }
 function logHtml(){
-  const w = G.w; let h = ''; const L = w.log.slice(-220), days = new Map(); for(const l of L){ const d = dayOf(l.t); if(!days.has(d)) days.set(d, []); days.get(d).push(l); }
-  if(w.chapters.length) h += `<details class="fold" data-k="chap"><summary>Главы</summary><div>${w.chapters.map(c => `<p><b>${esc(cap(c.when))}.</b> ${esc(c.x)}</p>`).join('')}</div></details>`;
+  const w = G.w; let h = ''; const C = chaptersOf(G).filter(c => !c.now), done = C.length ? C[C.length - 1].to : -1, L = w.log.filter(l => l.tn > done).slice(-220), days = new Map(); for(const l of L){ const d = dayOf(l.t); if(!days.has(d)) days.set(d, []); days.get(d).push(l); }
+  if(C.length) h += `<details class="fold" data-k="chaps"><summary>Главы: ${C.length}</summary><div>${C.map(c => `<details class="chap" data-k="ch${c.i}" data-lazy="${c.i}"><summary><span><b>${esc(c.name || c.head)}</b><span class="dim small">${esc((c.name ? c.head + ', ' : '') + low(c.when))}</span></span></summary><div></div></details>`).join('')}</div></details>`;
   for(const a of [...days.values()].reverse()) h += `<h3>${dayRu(a[0].t)}</h3>` + a.map(l => `<button class="log" style="--th:var(--${phaseOf(l.t)})" data-a="goto" data-n="${Math.ceil(l.tn)}">${esc(l.x)}</button>`).join('');
   const an = w.anchors; h += `<h3>Запомненные сцены</h3>${an.length ? `<ul class="list">${an.map((a, i) => `<li><span>${esc(a.keys.join(', '))}</span><button class="x" data-a="unanchor" data-i="${i}">Убрать</button></li>`).join('')}</ul>` : '<p class="dim">Нажми на сцену, потом «Запомнить сцену», и впиши редкие слова. Когда они прозвучат, ведущий увидит её дословно.</p>'}`;
+  const ec = G.echo || [], fresh = echoPick(G).length; if(G.turns.length) h = `<details class="fold" data-k="echo"><summary>Эхо мира${ec.length ? ': ' + ec.length : ''}</summary><div><p class="dim small">Сцены о том, что было без тебя. Герой о них не знает, а ты узнаешь чужое раньше времени. Главных тайн они не выдают.</p>${ui.echo ? '<p role="status">Прислушиваюсь к миру…</p>' : fresh ? '<button class="btn main" data-a="echo">Послушать, что было без меня</button><p class="dim small">Это один платный запрос к модели.</p>' : '<p class="dim">Нового за кадром пока нет. Загляни через несколько ходов.</p>'}${ec.slice().reverse().map((e, i) => `<details class="chap" data-k="ec${e.id}"${!i && ui.echoNew === e.id ? ' open' : ''}><summary><span><b>${esc((e.text.match(/^#+\s*(.+)$/m) || [0, 'Эхо'])[1].slice(0, 70))}</b><span class="dim small">${esc(low(dayRu(e.t)))}</span></span></summary><div class="echo">${echoHtml(e.text)}</div></details>`).join('')}</div></details>` + h;
   const mk = marksOf(G); if(G.turns.length) h = `<details class="fold" data-k="marks"><summary>Контрольные точки${mk.length ? ': ' + mk.length : ''}</summary><div><label class="f"><span>Название</span><input id="mkn" placeholder="Например: перед Руберионом" maxlength="80" autocomplete="off"></label><button class="btn main" data-a="mark">Сохранить этот момент</button>${mk.length ? `<ul class="list marks">${mk.map(m => `<li><span><b>${esc(m.name)}</b><span class="dim small" style="display:block">${esc(m.when)}, ходов: ${m.n}${m.auto ? '. Сохранилась сама' : ''}</span></span><span class="mb"><button class="x" data-a="markgo" data-id="${m.id}">Вернуться</button><button class="x" data-a="markdel" data-id="${m.id}">Убрать</button></span></li>`).join('')}</ul>` : ''}<p class="dim small" style="margin-top:12px">Перед возвратом нынешний момент сохранится сам. Точки лежат в этом браузере, в файл игры они не входят.</p></div></details>` + h;
+  if(sceneTurns(G).length) h = '<div class="row" style="margin-top:0"><button class="btn main" data-a="read">Читать как книгу</button></div>' + h;
   return (days.size || G.turns.length ? h : '<p class="dim">Летопись начнётся с первого хода.</p>') + `<div class="row"><button class="btn" data-a="book">Сохранить игру как текст</button></div>`;
 }
 function heroHtml(){
@@ -1748,7 +1931,7 @@ function worldHtml(){
   <h3>Указания ведущему</h3>${w.rules.length ? `<ul class="list rules">${w.rules.map((r, i) => ui.rule === r.x ? `<li><label class="f"><span class="sr">Указание</span><textarea id="rtext" rows="4">${esc(r.x)}</textarea></label><span class="mb"><button class="x" data-a="rulesave">Сохранить</button><button class="x" data-a="ruleno">Не менять</button></span></li>` : `<li${r.off ? ' class="off"' : ''}><span>${esc(r.x)}${r.off ? '<span class="dim small" style="display:block">Выключено, ведущий его не видит</span>' : ''}</span><span class="mb"><button class="x" data-a="ruleedit" data-i="${i}">Изменить</button><button class="x" data-a="ruleoff" data-i="${i}">${r.off ? 'Включить' : 'Выключить'}</button><button class="x" data-a="ruledel" data-i="${i}">Убрать</button></span></li>`).join('')}</ul>` : '<p class="dim">Напиши в игре «ГМ: …», и ведущий будет помнить это всегда. Спросить его вне сцены можно в скобках: ((вопрос)). Под его ответом есть кнопка «Запомнить насовсем».</p>'}
   ${S.peek ? `<h3 class="hid">Что происходит в мире</h3>${w.lines.map(l => `<p${l.closed ? ' class="dim"' : ''}><b>${esc(l.name)}${l.closed ? ' (закончено)' : ''}.</b> ${esc(l.x)}${l.next ? ' Дальше: ' + esc(l.next) : ''}</p>`).join('') || '<p class="dim">Пока ничего.</p>'}${w.queue.some(q => !q.done) ? '<h3 class="hid">Назревает</h3>' + w.queue.filter(q => !q.done).map(q => `<p>${esc((q.due > w.t ? 'Через ' + durRu(q.due - w.t) : 'Уже пора') + ': ' + q.x)}</p>`).join('') : ''}` : ''}<div style="height:16px"></div>${peekSw()}`;
 }
-const howHtml = () => `<p>Пиши, что делает и говорит герой, своими словами. Ведущий сам решит, что из этого вышло.</p><ul class="list"><li><span><b>Дальше</b> (пустая строка)<span class="dim small" style="display:block">Герой ждёт, сцену ведут люди вокруг.</span></span></li><li><span><b>((вопрос))</b><span class="dim small" style="display:block">Спросить ведущего вне игры или поправить факт. Просьбу на всю игру закрепи кнопкой «Запомнить насовсем».</span></span></li><li><span><b>ГМ: указание</b><span class="dim small" style="display:block">Он будет помнить это всегда. Список — в разделе «Мир».</span></span></li><li><span><b>ГМ: тайна: суть</b><span class="dim small" style="display:block">То, чего люди не знают и могут раскрыть по уликам.</span></span></li><li><span><b>Сплю сто лет</b><span class="dim small" style="display:block">Мир проживёт этот срок без тебя.</span></span></li><li><span><b>Нажми на сцену</b><span class="dim small" style="display:block">Другой ответ, возврат к любому ходу, разбор «Почему так», запомнить сцену. Прежний ответ не пропадёт: варианты листаются стрелками.</span></span></li><li><span><b>Контрольные точки</b><span class="dim small" style="display:block">Сохранить момент под своим именем и вернуться к нему. Они в «Летописи».</span></span></li></ul>`;
+const howHtml = () => `<p>Пиши, что делает и говорит герой, своими словами. Ведущий сам решит, что из этого вышло.</p><ul class="list"><li><span><b>Дальше</b> (пустая строка)<span class="dim small" style="display:block">Герой ждёт, сцену ведут люди вокруг.</span></span></li><li><span><b>((вопрос))</b><span class="dim small" style="display:block">Спросить ведущего вне игры или поправить факт. Просьбу на всю игру закрепи кнопкой «Запомнить насовсем».</span></span></li><li><span><b>ГМ: указание</b><span class="dim small" style="display:block">Он будет помнить это всегда. Список — в разделе «Мир».</span></span></li><li><span><b>ГМ: тайна: суть</b><span class="dim small" style="display:block">То, чего люди не знают и могут раскрыть по уликам.</span></span></li><li><span><b>Сплю сто лет</b><span class="dim small" style="display:block">Мир проживёт этот срок без тебя.</span></span></li><li><span><b>Нажми на сцену</b><span class="dim small" style="display:block">Другой ответ, возврат к любому ходу, разбор «Почему так», запомнить сцену. Прежний ответ не пропадёт: варианты листаются стрелками.</span></span></li><li><span><b>Контрольные точки</b><span class="dim small" style="display:block">Сохранить момент под своим именем и вернуться к нему. Они в «Летописи».</span></span></li><li><span><b>Читать как книгу</b><span class="dim small" style="display:block">Вся история по главам, без кнопок и твоих ходов. Тоже в «Летописи».</span></span></li><li><span><b>Эхо мира</b><span class="dim small" style="display:block">Сцены о том, что делали люди, пока тебя не было рядом.</span></span></li></ul>`;
 const refName = r => r && r.m ? r.m : 'не выбрана';
 const modelRow = (slot, ref) => `<div class="f"><span>Модель</span><button class="in" style="text-align:left" data-a="pick" data-slot="${slot}">${esc(refName(ref))}<span class="dim small" style="display:block">${ref && conn(ref.c) ? esc(conn(ref.c).name) : 'Нажми, чтобы выбрать'}</span></button></div>`;
 const opt = (v, cur, t) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${t}</option>`;
@@ -1843,7 +2026,7 @@ const ACT = {
   factdel(b){ G.w[b.dataset.k].splice(+b.dataset.i, 1); save(); renderSheet(true); }, secdel(b){ G.w.secrets = G.w.secrets.filter(s => s.id !== b.dataset.id); save(); renderSheet(true); },
   heroedit(){ ui.heroEdit = true; renderSheet(); $('#sbody').scrollTop = 0; }, herono(){ ui.heroEdit = false; renderSheet(); }, edithero(){ document.body.classList.remove('blank'); ui.heroEdit = true; openSheet('hero'); },
   person(b){ openSheet('people'); const d = document.querySelector(`details[data-k="p-${b.dataset.id}"]`); if(d){ d.open = true; $('#sbody').scrollTop = Math.max(0, d.offsetTop - $('#sbody').offsetTop - 8); } },
-  pedit(b){ const p = G.w.people.find(x => x.id === b.dataset.id); ui.per = p.id; ui.perName = p.name; renderSheet(true); }, palive(b){ const p = G.w.people.find(x => x.id === b.dataset.id); p.dead = false; p.gone = ''; save(); renderSheet(); toast('Снова среди живых'); }, pdone(b){ const p = G.w.people.find(x => x.id === b.dataset.id), was = ui.perName; ui.per = ''; if(p){ p.name = one(p.name) || was; if(was && p.name !== was){ p.aka = [was].concat(p.aka.filter(a => a !== was && a !== p.name)).slice(0, 3); for(const s of G.w.secrets){ s.who = s.who.map(n => n === was ? p.name : n); for(const c of s.clues) if(c.who === was) c.who = p.name; } } } save(); renderSheet(); toast('Сохранено'); },
+  pedit(b){ const p = G.w.people.find(x => x.id === b.dataset.id); ui.per = p.id; ui.perName = p.name; renderSheet(true); }, palive(b){ const p = G.w.people.find(x => x.id === b.dataset.id); p.dead = false; p.gone = ''; delete p.unk; for(const q of G.w.queue) if(q.death === p.id) q.done = true; save(); renderSheet(); toast('Снова среди живых'); }, pdone(b){ const p = G.w.people.find(x => x.id === b.dataset.id), was = ui.perName; ui.per = ''; if(p){ p.name = one(p.name) || was; if(was && p.name !== was){ p.aka = [was].concat(p.aka.filter(a => a !== was && a !== p.name)).slice(0, 3); for(const s of G.w.secrets){ s.who = s.who.map(n => n === was ? p.name : n); for(const c of s.clues) if(c.who === was) c.who = p.name; } } } save(); renderSheet(); toast('Сохранено'); },
   memdel(b){ const p = G.w.people.find(x => x.id === b.dataset.id); p.mem.splice(+b.dataset.i, 1); p.why = p.mem.length ? p.mem[p.mem.length - 1].x : ''; save(); renderSheet(true); },
   leapgo(){ if(busy) return toast('Дождись ответа или останови его'); const d = parseDur(($('#lpt').value || '').trim(), G.w.t); if(!d || d < DAY) return toast('Впиши срок, например: 3 месяца или 10 лет'); const how = one($('#lph').value); if(!wide()) closeSheet(); play('leap', how, null, d); },
   leapyes(){ const l = ui.leap; hideLeap(); if(l && !busy) play('leap', l.t, null, l.d); }, leapno(){ const l = ui.leap; hideLeap(); if(l && !busy) send(l.t, true); },
@@ -1877,5 +2060,44 @@ async function boot(){
   boot2(); if(S.cur && S.games.some(g => g.id === S.cur)) await openGame(S.cur); else renderAll(); if(S.draft && G && S.draft.id === G.id){ $('#inp').value = S.draft.t; grow(); } barUi(); window.ready = true;
 }
 boot();
+
+/* ================= ЧТЕНИЕ И СВЯЗИ НА ЭКРАНЕ ================= */
+/* Что вас связывает: видит и игрок, ведь в этом он участвовал сам */
+function bondUi(p, edit){
+  const t = G.w.t, L = p.bonds.filter(b => b.k !== 'обещание' || !b.done || t - b.end < 30 * DAY); if(!L.length) return '';
+  const ago = x => t - x >= DAY ? durRu(t - x) + ' назад' : 'сегодня', note = b => b.k === 'обычай' ? 'последний раз ' + ago(b.last) : b.k === 'подарок' ? ago(b.t) : b.done ? b.done : b.due ? b.due > t ? 'срок через ' + durRu(b.due - t) : 'срок вышел' : ago(b.t);
+  const head = b => b.k === 'обычай' ? '' : b.k === 'подарок' ? b.hero ? 'Твой подарок: ' : 'Подарок тебе: ' : b.hero ? 'Ты обещал: ' : 'Тебе обещано: ';
+  return `<p style="margin-bottom:4px"><b>Между вами</b></p><ul class="mem bond">${p.bonds.map((b, i) => !L.includes(b) ? '' : `<li${b.done ? ' class="dim"' : ''}><span>${esc(cap(head(b) + (head(b) ? low1(b.x) : b.x)))}<span class="dim small">${esc(note(b))}</span></span>${edit ? `<button class="x" data-a="bonddel" data-id="${p.id}" data-i="${i}">Убрать</button>` : ''}</li>`).join('')}</ul>`;
+}
+const echoHtml = t => t.split(/^#+\s*/m).filter(x => x.trim()).map(x => { const i = x.indexOf('\n'); return i < 0 ? sceneHtml(x) : `<h4>${esc(x.slice(0, i).trim())}</h4>` + sceneHtml(x.slice(i + 1)); }).join('');
+/* Содержимое главы собираем, когда её открыли: в долгой игре их десятки */
+function chapHtml(i){
+  const c = chaptersOf(G)[i]; if(!c) return ''; const L = G.w.log.filter(l => l.tn >= c.from - .6 && l.tn <= c.to);
+  return `<div class="row"><button class="btn" data-a="read" data-i="${i}">Читать главу</button></div><p>${esc(c.x)}</p>` + L.map(l => `<button class="log" style="--th:var(--${phaseOf(l.t)})" data-a="goto" data-n="${Math.ceil(l.tn)}">${esc(l.x)}</button>`).join('');
+}
+document.addEventListener('toggle', e => { const d = e.target; if(d.open && d.dataset && d.dataset.lazy != null && G){ const b = d.querySelector('div'); if(b && !b.innerHTML) b.innerHTML = chapHtml(+d.dataset.lazy); } }, true);
+
+/* ---------- Книга: глава на экран, место запоминается ---------- */
+const bookPos = () => { S.book = S.book && typeof S.book === 'object' ? S.book : {}; return S.book; };
+function openBook(i){
+  const C = chaptersOf(G), pos = bookPos()[G.id], at = i != null ? i : pos ? pos.i : 0; ui.book = Math.min(Math.max(0, at), C.length - 1); drawBook(); $('#book').classList.add('on'); $('#book').focus({preventScroll:true});
+  $('#bbody').scrollTop = i == null && pos && pos.i === ui.book ? pos.y : 0;
+}
+function closeBook(){ if(!$('#book').classList.contains('on')) return; keepPlace(); $('#book').classList.remove('on'); $('#bbody').innerHTML = ''; ui.book = null; save(); }
+function keepPlace(){ if(ui.book != null && G) bookPos()[G.id] = {i:ui.book, y:Math.round($('#bbody').scrollTop)}; }
+function drawBook(){
+  const C = chaptersOf(G), c = C[ui.book]; if(!c) return; const T = G.turns.slice(c.from, c.to + 1).filter(t => t.text && !t.err && t.kind !== 'ooc' && t.kind !== 'note' && !(live && live.tr === t)); let h = '', day = null;
+  for(const t of T){ const d = dayOf(t.t0); if(d !== day){ h += `<div class="gap day">${dayRu(t.t0)}</div>`; day = d; } if(S.bookMoves && t.u) h += `<div class="move"><time>${clock(t.t0)}</time>${esc(t.u)}</div>`; h += `<div class="scene">${sceneHtml(t.text)}</div>`; }
+  $('#bbody').innerHTML = `<div class="bk"><p class="bh">${esc(c.name ? c.head : G.name)}</p><h2>${esc(c.name || c.head)}</h2><p class="dim">${esc(c.when)}</p>${h || '<p class="dim">Здесь пока нет сцен.</p>'}<div class="row between">${ui.book ? '<button class="btn" data-a="bookgo" data-d="-1">Прошлая глава</button>' : '<span></span>'}${ui.book < C.length - 1 ? '<button class="btn main" data-a="bookgo" data-d="1">Следующая глава</button>' : '<button class="btn main" data-a="bookno">Вернуться в игру</button>'}</div></div>`;
+  $('#bmoves').setAttribute('aria-pressed', !!S.bookMoves); $('#bmoves').textContent = S.bookMoves ? 'Скрыть мои ходы' : 'Показать мои ходы';
+}
+Object.assign(ACT, {
+  read(b){ const i = b.dataset.i; if(!wide()) closeSheet(); openBook(i == null ? null : +i); }, bookno(){ closeBook(); },
+  bookgo(b){ ui.book += +b.dataset.d; drawBook(); $('#bbody').scrollTop = 0; keepPlace(); save(); },
+  bookmoves(){ const r = $('#bbody'), k = r.scrollTop / (r.scrollHeight || 1); S.bookMoves = !S.bookMoves; drawBook(); r.scrollTop = k * r.scrollHeight; save(); },
+  bonddel(b){ const p = G.w.people.find(x => x.id === b.dataset.id), x = p.bonds[+b.dataset.i]; for(const w of worldsOf(G)){ const q = w.people.find(y => y.id === p.id); if(q) q.bonds = q.bonds.filter(y => !(y.k === x.k && y.x === x.x)); } save(); renderSheet(true); },
+  async echo(){ if(ui.echo) return; const g = G; ui.echo = true; renderSheet(true); try{ const e = await echo(g); if(e) ui.echoNew = e.id; else toast('Нового за кадром пока нет'); }catch(e){ logErr(g, 'эхо', e); toast('Не вышло. ' + e.message); } ui.echo = false; if(G === g) renderSheet(true); }
+});
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && ui.book != null){ e.stopImmediatePropagation(); closeBook(); } }, true);
 
 </script></body></html>
