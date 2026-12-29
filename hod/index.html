@@ -656,6 +656,13 @@ function digits(s){
 }
 function toHour(t, h){ const m = ((t % DAY) + DAY) % DAY; let d = h * 60 - m; if(d <= 5) d += DAY; return d; }
 /* «40 минут», «полчаса», «2 дня», «до утра» → минуты. null, если времени в строке нет */
+/* Время может стоять. Ведущий пишет «0 минут», а если игрок назвал такое место в указании («в Пандемониуме время стоит»),
+   часы там не идут, даже когда ведущий забылся */
+const ZERO = /^(?:0(?![\d.,:])|ноль|нисколько|нет$|не ид[её]т|не движется|не прошло|стоит|останов|время (?:не ид|стоит|останов))/i;
+function frozen(w, place){
+  const P = stemSet(place || ''); if(!P.size) return false;
+  return w.rules.some(r => !r.off && /врем/i.test(r.x) && /(стоит|останов|замер|не ид[её]т|не движется|(?:^|[^\d])0 минут|ноль минут)/i.test(r.x) && !/снаружи не|кроме/i.test(r.x) && [...r.x.matchAll(/[А-ЯЁ][а-яё]{4,}/g)].some(m => P.has(stem(m[0]))));
+}
 function parseDur(s, t){
   s = one(s).toLowerCase().replace(/ё/g, 'е').replace(/^[+≈~]\s*/, '');
   if(!s) return null; const at = s.match(/(\d{1,2}):(\d{2})/); if(at && +at[1] < 24 && !/\d\s*(мин|час|д[не])/.test(s)){ let d = +at[1] * 60 + +at[2] - (((t % DAY) + DAY) % DAY); if(d < -30) d += DAY; return Math.max(1, d); }
@@ -665,7 +672,7 @@ function parseDur(s, t){
     const h = k === 'рассвет' ? 6 : k === 'утр' ? 8 : /пол[ду]/.test(k) ? 12 : k === 'полноч' ? 24 : k === 'ноч' ? 23 : 19;
     return toHour(t, h);
   }
-  if(/^\d+\s*сек/.test(s)) return Math.max(1, Math.round(parseInt(s) / 60)); if(/^(мгновен|миг|секунд|сразу|сейчас|уже|тут же|немедленно|ничего|0)/.test(s) || /несколько секунд|пара секунд/.test(s)) return 1;
+  if(/^\d+\s*сек/.test(s)) return Math.max(1, Math.round(parseInt(s) / 60)); if(/^(мгновен|миг|секунд|сразу|сейчас|уже|тут же|немедленно|ничего|0(?!.*[1-9]))/.test(s) || /несколько секунд|пара секунд/.test(s)) return 1;
   let sum = 0, hit = false;
   s = s.replace(/полчаса|пол часа/g, '30 минут').replace(/полдня/g, '6 часов').replace(/сутки/g, '1 день').replace(/завтра/g, '1 день');
   const s0 = s; s = s.replace(/полудн[а-я]*|полдн[а-я]*|полдень|(?<![а-я])днем/g, ' ');
@@ -931,11 +938,12 @@ function applyEnd(g, lines, scene, tn, ooc){
   /* Тайну узнают от того, кто её знает, или видят сами. Иначе это мог быть только вымысел модели */
   const sset = new Set(wordsOf(scene).map(stem)), nearby = p => !!p && (near0.includes(p.id) || w.here.includes(p.id) || mentions(sset, p.name)), holds = (s, p) => s.who.includes(p.name);
   const heard = (s, p, src) => { const heroKnows = s.hero || s.mine || s.hk; if(p && !nearby(p)) return false; if(src){ if(isHero(w, src)) return !!heroKnows; const q = findPerson(w, src); if(q) return q !== p && holds(s, q); if(/(?<![а-я])(сам|сама|увид|услыш|подслуш|прочит|прочл|прочел|догад|понял|письм|бумаг|запис|лист|книг|улик|след|документ)/i.test(src.replace(/ё/g, 'е'))) return true; } return !!heroKnows || w.people.some(q => q !== p && nearby(q) && holds(s, q)); };
+  const newPlace = (lines.find(l => l[0] === 'место') || [])[1], still = !ooc && frozen(w, w.place) && (!newPlace || EMPTY.test(newPlace) || frozen(w, newPlace)); if(still) lines = lines.filter(l => l[0] !== 'время').concat([['время', '0 минут']]);
   for(let [k, v] of lines){
-    if(!v || (EMPTY.test(v) && !/^(рядом|состояние|погода)$/.test(k)) || (ooc && !OOC_KEYS.test(k))) continue;
+    if(!v || (EMPTY.test(v) && k !== 'время' && !/^(рядом|состояние|погода)$/.test(k)) || (ooc && !OOC_KEYS.test(k))) continue;
     if(k === 'умер'){ const [n, x] = headTail(v); k = 'судьба'; v = n + ' — умер' + (x ? ': ' + x : ''); }
     if(k === 'итог'){ sum = v.replace(/^[«"]|[»"]$/g, ''); }
-    else if(k === 'время'){ const d = /^\s*[-−–]\s*\d/.test(v) ? null : parseDur(v, w.t); if(d == null) warn.push('время не понято: ' + v); else if(timeSet) warn.push('второе время не учтено: ' + v); else { timeSet = true; w.t += d; } }
+    else if(k === 'время'){ const d = still || ZERO.test(one(v)) && !/[1-9]/.test(v) ? 0 : /^\s*[-−–]\s*\d/.test(v) ? null : parseDur(v, w.t); if(d == null) warn.push('время не понято: ' + v); else if(timeSet) warn.push('второе время не учтено: ' + v); else { timeSet = true; w.t += d; } }
     else if(k === 'погода'){ if(!EMPTY.test(v) && !/^(та же|прежняя|не изменилась|без перемен)/i.test(v)) w.weather = cleanWeather(v).slice(0, 90); w.wt = w.t; }
     else if(k === 'место'){
       const f = fields(v); let [h, tail] = f.list.length ? [f.head, f.get('вид', 'что', 'описание')] : headTail(v);
@@ -1014,7 +1022,7 @@ function applyEnd(g, lines, scene, tn, ooc){
   for(const id of w.here){ const p = w.people.find(x => x.id === id); if(p){ const near = near0.includes(p.id); if(!near){ if(p.seenT != null) p.gapT = p.seenT; p.backT = t0; } p.met = true; p.seen = tn; p.seenT = w.t; p.place = w.place; delete p.was; } }
   for(const p of w.people) if(mentions(set, p.name)){ if(p.unk){ if(toldDead(scene, p)) learnDeath(w, p); continue; } p.named = true; delete p.was; }
   for(const p of w.people) if(p.met && !p.named) for(const c of ch) if(!c.hid && c.x.includes(p.name)) c.x = cap(c.x.replace('Новый человек: ' + p.name + (p.who ? ',' : ''), 'Новый человек:' + (p.who ? '' : ' незнакомец')).split(p.name).join(callP(p)));
-  if(w.t === t0) w.t += 5;
+  if(w.t === t0 && !timeSet) w.t += 5;
   if(!sum){ warn.push('нет строки «итог»'); sum = shortSum(scene); }
   w.log.push({tn, t:w.t, x:sum.slice(0, 420), place:w.place});
   runPlans(w, tn); runBonds(w, tn, scene);
@@ -1525,7 +1533,7 @@ const P_FORMAT = `ФОРМАТ ОТВЕТА: три части, метки пи�
 Текст для игрока. Остальные части он не видит.
 [[ИТОГ]]
 итог: одно предложение о том, что произошло, с именами — это летопись, по ней ты будешь помнить
-время: сколько прошло (минуты, часы, дни или «до утра»; если прошли дни, назови и час: «5 дней, к полудню»)
+время: сколько прошло (0 минут, если время здесь стоит; иначе минуты, часы, дни или «до утра»; если прошли дни, назови и час: «5 дней, к полудню»)
 место: где герой сейчас, только если оно сменилось; вид: коротко, если место новое; след: что здесь изменилось надолго, если изменилось
 рядом: те же, если место и люди прежние; иначе имена всех, кто сейчас рядом с героем, или никого
 погода: какая сейчас снаружи и время года — только когда она изменилась или о ней просят ЗАМЕТКИ
@@ -1676,7 +1684,7 @@ function archiveRecall(rows, u, prev){
   S.sort((a, b) => b[0] - a[0]); const best = S.length ? S[0][0] : 0, out = []; let left = ARCHIVE_CAP; for(const [v, d] of S){ if(v < best * .45 || out.length >= 4) break; const x = clip(d.x, 420), k = est(x) + 6; if(k > left) continue; left -= k; out.push(Object.assign({}, d, {x})); }
   return out.sort((a, b) => a.n - b.n || a.i - b.i).map(d => '- ' + d.date + ': ' + d.x).join('\n');
 }
-const pastAnswer = (g, t, before) => '[[СЦЕНА]]\n' + t.text + (t.sum ? '\n[[ИТОГ]]\nитог: ' + t.sum + '\nвремя: ' + durRu(Math.max(1, t.t1 - t.t0)) + (!before || t.where !== before.where ? '\nместо: ' + (t.where || g.w.place || 'то же') : '') + '\nрядом: ' + (before && t.near === before.near && t.where === before.where ? 'те же' : t.near || 'никого') : '');
+const pastAnswer = (g, t, before) => '[[СЦЕНА]]\n' + t.text + (t.sum ? '\n[[ИТОГ]]\nитог: ' + t.sum + '\nвремя: ' + durRu(Math.max(0, t.t1 - t.t0)) + (!before || t.where !== before.where ? '\nместо: ' + (t.where || g.w.place || 'то же') : '') + '\nрядом: ' + (before && t.near === before.near && t.where === before.where ? 'те же' : t.near || 'никого') : '');
 function sysTurn(g, fromTn, book){
   return [P_RULES, P_LEN[g.opt.len] || P_LEN.scene, P_SOFT[g.opt.soft ? 'yes' : 'no'], '', P_FORMAT, '', bible(g), '', (book || chronicleParts(g, fromTn)).text].join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
@@ -1742,7 +1750,7 @@ function buildTurn(g, u, kind, modelId, leap, gap){
   return {sys:sysTurn(g, fromTn, book), msgs, info:{win:win.length, old:old.length, recall:rc.length, anchors:an.length, ripe:rq ? rq.n : 0, tok:0, lore:lr ? lr.names : [], loreTok:lr ? lr.tok : 0}};
 }
 /* Запрос «жизнь мира» */
-const tempo = g => { const d = sceneTurns(g).filter(t => t.kind !== 'ooc' && t.kind !== 'leap').slice(-10).map(t => Math.max(2, t.t1 - t.t0)).sort((a, b) => a - b); return d.length ? clamp(d[Math.floor(d.length / 2)], 3, 720) : 15; };
+const tempo = g => { const d = sceneTurns(g).filter(t => t.kind !== 'ooc' && t.kind !== 'leap' && t.t1 > t.t0).slice(-10).map(t => Math.max(2, t.t1 - t.t0)).sort((a, b) => a - b); return d.length ? clamp(d[Math.floor(d.length / 2)], 3, 720) : 15; };
 const needChapter = g => { const w = g.w, last = w.chapters.length ? w.chapters[w.chapters.length - 1].to : -1, f = w.log.filter(l => l.tn > last && l.tn < g.winFrom); return f.length >= 24 ? f.slice(0, Math.max(16, f.length - 8)) : null; };
 function buildStep(g){
   /* Первыми идут те, кто ждёт героя: сорванный обычай, вышедший срок обещания. Потом те, у кого нет планов. Четыре места всегда у далёких */
@@ -2010,7 +2018,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.11';
+const VERSION = '2.11.1';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -2058,7 +2066,7 @@ async function makeWorld(g, onProgress){
 }
 
 /* ---------- Жизнь мира за кадром ---------- */
-function wantStep(g, tr){ const every = +g.opt.step; if(!every || !g.w.people.length) return false; const n = g.turns.length - g.w.step.n, dt = g.w.t - g.w.step.t; return n >= ((g.steps || []).length ? every : Math.min(every, 3)) || (n >= 2 && dt >= 600) || (tr && tr.t1 - tr.t0 >= 480 && dt >= 480); }
+function wantStep(g, tr){ const every = +g.opt.step; if(!every || !g.w.people.length) return false; const n = g.turns.length - g.w.step.n, dt = g.w.t - g.w.step.t; if(dt <= 0 && !needChapter(g)) return false; return n >= ((g.steps || []).length ? every : Math.min(every, 3)) || (n >= 2 && dt >= 600) || (tr && tr.t1 - tr.t0 >= 480 && dt >= 480); }
 function startStep(g, years){
   const bg = g.opt.bg && resolve(g.opt.bg) ? g.opt.bg : g.model, c = resolve(bg); if(!c || stepJob) return; const ac = new AbortController(), req = years ? buildAge(g, years, '', true) : buildStep(g), at = g.turns.length;
   const job = stepJob = {ac, g, p:(async () => {
