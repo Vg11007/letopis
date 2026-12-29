@@ -1266,10 +1266,10 @@ function lineKeys(w){
 const peopleKeys = w => new Set(w.people.filter(p => p.warm < 15 && /^[А-ЯЁ]/.test(p.name)).flatMap(p => wordsOf(p.name).filter(v => /^[А-ЯЁ]/.test(v) && v.length > 2 && !/^(Старый|Старая|Старик|Старуха|Брат|Сестра|Отец|Мать|Молодой|Молодая|Пожилая|Хозяин|Женщина|Седой|Вдова)$/.test(v)).map(stem)));
 /* Линии одной истории: общие люди или общий предмет. Одну историю модель дробит на десяток названий */
 function kin(w, l, K = lineKeys(w), P = peopleKeys(w)){ const A = K.get(l), N = new Set([...stemSet(l.name)].filter(s => A.has(s))); return w.lines.filter(x => { if(x === l || !!x.own !== !!l.own) return x === l; const B = K.get(x), c = [...A].filter(s => B.has(s)), nm = c.filter(s => P.has(s)).length, t = c.filter(s => N.has(s) || stemSet(x.name).has(s)).length; return nm >= 1 && c.length >= 2 || t >= 1 && c.length >= 3 || t >= 2; }); }
-/* История выдохлась: идёт давно, поворотов было много, а игрок о ней не говорит */
+/* История выдохлась: идёт давно, поворотов было много, а игрок о ней не говорит. Молодую ветку живой истории не трогаем. Если история уже кончалась и вернулась под новым именем, ждём только, чтобы у игрока было время на неё ответить */
 function tired(g){
-  const w = g.w, tn = g.turns.length, open = w.lines.filter(l => !l.closed && !l.own); if(tn < 40) return []; const said = stemSet(g.turns.filter(t => t.kind === '').slice(-12).map(t => t.u).join(' ')), K = lineKeys(w), P = peopleKeys(w);
-  return open.filter(l => { const A = K.get(l), nm = [...stemSet(l.name)].filter(s => A.has(s)); if(!nm.length || nm.some(s => said.has(s))) return false; const L = kin(w, l, K, P), from = Math.min(...L.map(x => x.f0 == null ? x.tn : x.f0)), mv = L.reduce((a, x) => a + (x.mv || 1), 0); return tn - from >= 45 && mv >= 9; }).sort((a, b) => a.tn - b.tn).slice(0, 5);
+  const w = g.w, tn = g.turns.length, open = w.lines.filter(l => !l.closed && !l.own), age = l => l.f0 == null ? l.tn : l.f0; if(tn < 40) return []; const said = stemSet(g.turns.filter(t => t.kind === '').slice(-12).map(t => t.u).join(' ')), K = lineKeys(w), P = peopleKeys(w);
+  return open.filter(l => { const A = K.get(l), nm = [...stemSet(l.name)].filter(s => A.has(s)); if(!nm.length || nm.some(s => said.has(s))) return false; const L = kin(w, l, K, P), from = Math.min(...L.map(age)), mv = L.reduce((a, x) => a + (x.mv || 1), 0); return tn - from >= 45 && mv >= 9 && (tn - age(l) >= 30 || tn - age(l) >= 12 && L.some(x => x !== l && x.closed && age(x) < age(l))); }).sort((a, b) => a.tn - b.tn).slice(0, 5);
 }
 /* Закончить насовсем. hard — так решил игрок: ни ведущий, ни мир к этому больше не вернутся */
 function overWith(w, L, tn, hard){
@@ -1613,7 +1613,8 @@ function applyStep(g, text, ch, back, rq){
     }
     else if(k === 'глава' && ch && v.length > 60){ w.chapters.push({from:ch[0].tn, to:ch[ch.length - 1].tn, name:title, when:low(dayRu(ch[0].t)) + ' — ' + low(dayRu(ch[ch.length - 1].t)), x:v}); n++; }
   }
-  if(rq){ for(const p of w.people) if(rq.ids && rq.ids.includes(p.id)) p.sn = tn; for(const s of rq.ask || []) w.asked[s] = (w.asked[s] || 0) + 1; endTired(w, rq, tn); } for(const l of ownLines(w)) if(l.mv > l.max + 1){ l.closed = true; l.next = ''; } forget(w, tn);
+  /* Пустой или оборванный ответ не в счёт: ни очередь далёких, ни вопрос об имени, ни просьба закончить историю им не потрачены */
+  if(rq && n){ for(const p of w.people) if(rq.ids && rq.ids.includes(p.id)) p.sn = tn; for(const s of rq.ask || []) w.asked[s] = (w.asked[s] || 0) + 1; if(n > 2) endTired(w, rq, tn); } for(const l of ownLines(w)) if(l.mv > l.max + 1){ l.closed = true; l.next = ''; } forget(w, tn);
   if(back) w.bonded = 1; w.step = {n:tn, t:w.t}; return n;
 }
 /* ---------- Эхо мира: что было без героя, живыми сценами ---------- */
@@ -1826,7 +1827,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.9';
+const VERSION = '2.9.1';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
