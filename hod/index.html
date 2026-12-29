@@ -691,7 +691,7 @@ function newWorld(){
 }
 function newGame(){
   return {id:uid(), v:2, name:'Новая игра', created:Date.now(), updated:Date.now(), model:null, wide:0, winFrom:0,
-    src:{world:'', hero:'', wish:'', ban:''}, opt:{len:'scene', soft:false, step:6, win:5, effort:'low', bg:null},
+    src:{world:'', hero:'', wish:'', ban:''}, opt:{len:'scene', soft:false, step:6, win:5, effort:'low', temp:'', bg:null},
     w:newWorld(), turns:[], snaps:[], arc:[], echo:[], alts:null, stat:{req:0, tin:0, tout:0, cached:0}, errs:[]};
 }
 function fixGame(g){
@@ -1592,7 +1592,7 @@ async function callOnce(c, sys, msgs, o){
   const ant = isAnt(c), base = normUrl(c.url), drop = c.drop || (c.drop = {}); let body;
   if(ant){ body = {model:c.model, max_tokens:o.max || 16000, system:[{type:'text', text:sys, cache_control:{type:'ephemeral'}}], messages:msgs, stream:!drop.stream}; }
   else body = {model:c.model, messages:(sys ? [{role:'system', content:sys}] : []).concat(msgs), stream:!drop.stream};
-  if(c.temp !== '' && c.temp != null && !drop.temp) body.temperature = +c.temp;
+  const heat = o.temp !== '' && o.temp != null ? o.temp : c.temp; if(heat !== '' && heat != null && !drop.temp) body.temperature = +heat;
   if(o.effort && !drop.effort && !ant) body.reasoning_effort = o.effort;
   if(o.max && !ant && !drop.max) body.max_tokens = o.max;
   if(o.count) o.count();
@@ -1650,7 +1650,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.8';
+const VERSION = '2.8.1';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -1734,7 +1734,7 @@ async function play(kind, u, cont, leap, aged){
   let raw = '', used = null, stopped = false, err = null; ctl = new AbortController(); const sig = ctl.signal;
   /* Сначала отдельный запрос: как этот срок прожили люди и места. Потом сцена — уже в изменившемся мире */
   if(tr.leap && !tr.aged){ live.msg = 'Проходит ' + durRu(tr.leap); tick(); try{ const t = await askAge(g, tr.leap, u, c, ref, sig); tr.aged = t; g.turns.pop(); applyAge(g, t, tr.leap); tr.t0 = tr.t1 = g.w.t; req = buildTurn(g, u, kind, midOf(ref), tr.leap); g.turns.push(tr); tr.dbg.req = reqTok(req); tr.dbg.info = req.info; live.msg = ''; live.since = Date.now(); renderTurn(tr); lightUi(); }catch(e){ err = e; } }
-  const run = async (cc, rf) => { raw = ''; const r = await call(cc, req.sys, req.msgs, {signal:sig, effort:g.opt.effort, tries:S.tries, count:count(g), onText:t => { raw = t; live.raw = before + t; live.phase = 'text'; tick(); }, onThink:() => { if(live && live.phase === 'wait'){ live.phase = 'think'; tick(); } }, onRetry:(i, m, e) => { live.msg = e.message.split('.')[0] + '. Пробую ещё раз (' + i + ' из ' + m + ')'; tick(); }}); raw = r.text; tr.mid = midOf(rf); tr.model = rf.m; if(!cont && kind !== 'ooc' && !M_SCENE.test(raw) && raw.length < 700 && REFUSE.test(raw.trim())) throw Object.assign(new Error('Модель отказалась писать эту сцену.'), {refused:true, body:raw}); return r; };
+  const run = async (cc, rf) => { raw = ''; const r = await call(cc, req.sys, req.msgs, {signal:sig, effort:g.opt.effort, temp:kind === 'ooc' ? '' : g.opt.temp, tries:S.tries, count:count(g), onText:t => { raw = t; live.raw = before + t; live.phase = 'text'; tick(); }, onThink:() => { if(live && live.phase === 'wait'){ live.phase = 'think'; tick(); } }, onRetry:(i, m, e) => { live.msg = e.message.split('.')[0] + '. Пробую ещё раз (' + i + ' из ' + m + ')'; tick(); }}); raw = r.text; tr.mid = midOf(rf); tr.model = rf.m; if(!cont && kind !== 'ooc' && !M_SCENE.test(raw) && raw.length < 700 && REFUSE.test(raw.trim())) throw Object.assign(new Error('Модель отказалась писать эту сцену.'), {refused:true, body:raw}); return r; };
   const aging = !!err; if(!err) try{ used = await run(c, ref); }catch(e){ err = e; }
   if(err && aging && !sig.aborted) logErr(g, 'годы', err); else if(err && !sig.aborted){ logErr(g, 'ход ' + n, err); const fr = S.fb && midOf(S.fb) !== midOf(ref) ? S.fb : null, fc = fr && resolve(fr); if(fc && !raw.trim() || fc && err.refused){ live.msg = 'Основная модель не ответила, пишет запасная: ' + fr.m; live.raw = before; tick(); try{ used = await run(fc, fr); err = null; tr.fb = true; }catch(e){ err = e; if(!sig.aborted) logErr(g, 'запасная', e); } } }
   if(sig.aborted){ stopped = true; if(raw.trim()){ err = null; used = {text:raw, usage:{}, cut:true}; } }
@@ -2305,11 +2305,17 @@ const howHtml = () => `<p>Пиши, что делает и говорит гер
 const refName = r => r && r.m ? r.m : 'не выбрана';
 const modelRow = (slot, ref) => `<div class="f"><span>Модель</span><button class="in" style="text-align:left" data-a="pick" data-slot="${slot}">${esc(refName(ref))}<span class="dim small" style="display:block">${ref && conn(ref.c) ? esc(conn(ref.c).name) : 'Нажми, чтобы выбрать'}</span></button></div>`;
 const opt = (v, cur, t) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${t}</option>`;
+/* Температура сцен: меняется на ходу, действует со следующего ответа */
+function heatHtml(g, sel){
+  const c = resolve(g.model), own = c && c.temp !== '' && c.temp != null ? 'Как в подключении: ' + c.temp : 'Как решит модель', no = c && c.drop.temp;
+  return `<label class="f"><span>Температура</span>${sel('temp', [['', own], ['0.5', '0,5 — ровнее'], ['0.7', '0,7'], ['0.9', '0,9'], ['1', '1'], ['1.1', '1,1'], ['1.2', '1,2 — смелее'], ['1.3', '1,3 — может путаться']])}<small>${no ? 'Эта модель настройку не приняла, сейчас ответы идут без неё. Выбери значение ещё раз, чтобы повторить попытку.' : 'Действует на сцены со следующего ответа, только в этой игре. Учёт мира за кадром её не использует.'}</small></label>`;
+}
 function moreHtml(){
   const g = G, o = g.opt, l = g.stat.last, sel = (k, items, attr) => `<select data-${attr || 'o'}="${k}">${items.map(([v, t]) => opt(v, attr === 's' ? S[k] : o[k], t)).join('')}</select>`;
   return `${modelRow('game', g.model)}
   <details class="fold" data-k="m0"><summary>Как играть</summary><div>${howHtml()}</div></details>
   <details class="fold" data-k="m1"><summary>Модель и связь</summary><div><label class="f"><span>Глубина размышления</span>${sel('effort', [['low', 'Слабая — советую'], ['', 'Как решит модель'], ['medium', 'Средняя'], ['high', 'Глубокая']])}<small>В проверках слабая писала почти так же хорошо, а ждать приходилось в 3–8 раз меньше. Кто этой настройки не понимает, просто её пропустит.</small></label>
+    ${heatHtml(g, sel)}
     <div class="f"><span>Запасная модель</span><button class="in" style="text-align:left" data-a="pick" data-slot="fb">${esc(S.fb ? S.fb.m : 'Нет')}</button><small>Напишет ход, если основная откажется или не ответит.</small></div>${S.fb ? '<div class="row"><button class="btn" data-a="nofb">Убрать запасную</button></div>' : ''}
     <div class="f"><span>Модель для жизни мира</span><button class="in" style="text-align:left" data-a="pick" data-slot="bg">${esc(o.bg ? o.bg.m : 'Та же, что пишет сцены')}</button><small>Придумывает, чем люди заняты без героя. Можно взять подешевле, но толковую: сцены потом строятся на её задумках.</small></div>${o.bg ? '<div class="row"><button class="btn" data-a="nobg">Вернуть основную</button></div>' : ''}
     <label class="f"><span>Повторы при сбое</span>${sel('tries', [0, 1, 2, 3, 5, 10].map(x => [x, x ? x : 'Не повторять']), 's')}</label><button class="btn" data-a="conns">Подключения и ключи</button></div></details>
@@ -2414,7 +2420,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('input', e => { const el = e.target, d = el.dataset; if(el.id === 'inp'){ if(ui.leap){ ui.leap = null; $('#ask').innerHTML = ''; } grow(); barUi(); draft(); return; } if(el.id === 'pq'){ ui.pick.q = el.value; $('#plist').innerHTML = pickList(); return; } if(d.n && ui.form) ui.form[d.n] = el.value; if(d.c === 'model' && ui.conn && ui.conn.list) drawCList();
   if(!G) return; if(d.w){ const was = G.w[d.w]; for(const w of worldsOf(G)) if(w[d.w] === was) w[d.w] = el.value; } else if(d.src) G.src[d.src] = el.value; else if(d.g){ G[d.g] = el.value || 'Игра'; } else if(d.p){ const p = G.w.people.find(x => x.id === d.p); if(p){ const was = p[d.f], v = el.type === 'number' ? clamp(+el.value || 0, -100, 100) : el.value; if(el.type !== 'number' && d.f !== 'name') for(const w of worldsOf(G)){ const q = w.people.find(x => x.id === d.p); if(q && q[d.f] === was) q[d.f] = v; } p[d.f] = v; } } else return; save(); });
 document.addEventListener('change', e => { const el = e.target, d = el.dataset; if(d.c === 'svc'){ const s = SERVICES[+el.value]; $('[data-c=url]').value = s[1]; $('#svchint').textContent = s[2]; ui.conn.list = null; $('#clistbox').innerHTML = ''; return; } if(d.k2 === 'pc'){ ui.pick.c = el.value; ui.pick.state = ''; renderSheet(); loadList(); return; }
-  if(d.s){ S[d.s] = el.type === 'checkbox' ? el.checked : /^(size|tries)$/.test(d.s) ? +el.value : el.value; lightUi(); save(); if(d.s === 'peek') renderSheet(true) || (() => { el.blur(); renderSheet(true); })(); } if(d.o && G){ G.opt[d.o] = el.type === 'checkbox' ? el.checked : /^(step|win)$/.test(d.o) ? +el.value : el.value; save(); if(d.o === 'look'){ lightUi(); renderSheet(true) || (() => { el.blur(); renderSheet(true); })(); } } });
+  if(d.s){ S[d.s] = el.type === 'checkbox' ? el.checked : /^(size|tries)$/.test(d.s) ? +el.value : el.value; lightUi(); save(); if(d.s === 'peek') renderSheet(true) || (() => { el.blur(); renderSheet(true); })(); } if(d.o && G){ G.opt[d.o] = el.type === 'checkbox' ? el.checked : /^(step|win)$/.test(d.o) ? +el.value : el.value; if(d.o === 'temp'){ const c = resolve(G.model); if(c) delete c.drop.temp; } save(); if(d.o === 'look' || d.o === 'temp'){ lightUi(); renderSheet(true) || (() => { el.blur(); renderSheet(true); })(); } } });
 const draft = debounce(() => { if(G){ S.draft = {id:G.id, t:$('#inp').value}; save(); } }, 600);
 function boot2(){
   $('#say').addEventListener('submit', e => { e.preventDefault(); if(busy){ if(ctl) ctl.abort(); return; } const i = $('#inp'), v = i.value; i.value = ''; grow(); S.draft = null; if(!wide()) i.blur(); if(ui.leap) hideLeap(); send(v); barUi(); });
