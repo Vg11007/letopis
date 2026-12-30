@@ -705,7 +705,7 @@ function newWorld(){
   return {name:'', essence:'', laws:[], money:'', t:8 * 60, weather:'', wt:null, place:'', places:[],
     hero:{name:'', old:[], who:'', look:'', nature:'', past:'', skills:[], items:[], money:'', state:'', facts:[], knows:[]},
     people:[], lines:[], secrets:[], facts:[], queue:[], qn:0, log:[], chapters:[], rules:[], anchors:[],
-    here:[], hereText:'', start:'', step:{n:0, t:8 * 60}, lastRipe:-9, lastDeath:null, bonded:1, over:[], nop:[], asked:{}, ref:[]};
+    here:[], hereText:'', start:'', step:{n:0, t:8 * 60}, lastRipe:-9, lastDeath:null, bonded:1, over:[], nop:[], asked:{}, ref:[], prices:[], purse:[]};
 }
 function newGame(){
   return {id:uid(), v:2, name:'Новая игра', created:Date.now(), updated:Date.now(), model:null, wide:0, winFrom:0,
@@ -811,7 +811,9 @@ function mergePeople(w, x, y){
   if(y.mood && (!x.mood || y.mood.t >= x.mood.t)) x.mood = y.mood; if(y.steps.length) x.steps = y.steps; x.met = x.met || y.met; x.named = x.named || y.named; x.seen = Math.max(x.seen, y.seen);
   for(const q of w.queue) if(q.who === y.id) q.who = x.id; w.here = [...new Set(w.here.map(i => i === y.id ? x.id : i))]; w.people = w.people.filter(p => p !== y); rename(w, x, y.name); return x;
 }
-function tidyPeople(g){ const w = g.w; for(const y of w.people.slice()){ const x = w.people.includes(y) && w.people.filter(p => samePerson(g, p, y)); if(x && x.length === 1) mergePeople(w, x[0], y); } }
+/* Одно имя и одно дело, а одного из двоих герой никогда не видел: игра завела человека за кадром, пока настоящий ещё был «писарем» */
+function tidyTwins(w){ for(const y of w.people.slice()){ if(y.met || y.dead) continue; const x = w.people.filter(p => p !== y && !p.dead && p.met && p.name.toLowerCase() === y.name.toLowerCase() && alike(stemSet(p.who), stemSet(y.who)) >= .5); if(x.length === 1) mergePeople(w, x[0], y); } }
+function tidyPeople(g){ const w = g.w; tidyTwins(w); for(const y of w.people.slice()){ const x = w.people.includes(y) && w.people.filter(p => samePerson(g, p, y)); if(x && x.length === 1) mergePeople(w, x[0], y); } }
 /* Как человека называет игрок: имени он может ещё не знать */
 const callP = p => { if(p.named || !p.met) return p.name; let t = ''; for(const w of one(p.who).split(/[,;(«]/)[0].split(' ')){ if((t + ' ' + w).length > 40) break; t += (t ? ' ' : '') + w; } return cap(t.replace(/(\s(в|во|на|при|из|с|со|у|от|по|и|для|к|о|за))+$/i, '')) || 'Незнакомец'; };
 const isHero = (w, name) => { const q = nameStems(name); return /^(герой|героя|герою|ты|игрок)$/i.test(one(name)) || [w.hero.name].concat(w.hero.old || []).some(n => { const h = nameStems(n); return h.length && q.length && q.every(s => h.includes(s)); }); };
@@ -842,21 +844,11 @@ function remember(p, x, weight, t, first){
   x = one(x).slice(0, 220); if(!x) return; const same = p.mem.find(m => sameFact(m.x, x)); if(same){ same.w = Math.max(same.w, weight); return; }
   p.mem.push({x, w:weight, t, first:!!first}); while(p.mem.length > 8){ const c = p.mem.slice(0, -2).filter(m => !m.first); if(!c.length){ p.mem.splice(1, 1); continue; } const lo = Math.min(...c.map(m => m.w)); p.mem.splice(p.mem.indexOf(c.find(m => m.w === lo)), 1); }
 }
-/* Деньги бывают в нескольких монетах: «2 солнечника, 14 лунников и 7 искр» */
-function changeMoney(w, sign, n, unit){
-  if(!isFinite(n)) return false;
-  const re = /(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё]*)/g, parts = []; let m; while((m = re.exec(w.hero.money))) parts.push([parseFloat(m[1].replace(',', '.')), m[2]]);
-  const u = wordsOf(unit)[0] || '', key = u && stem(u); let i = key ? parts.findIndex(p => { const s = stem(p[1]); return s === key || s.slice(0, 4) === key.slice(0, 4); }) : 0; let short = false; if(i < 0 && parts.length === 1 && !parts[0][1]) i = 0;
-  if(i < 0 || !parts.length){ if(sign > 0){ parts.push([n, u || w.money.split(/[\s,(]/)[0] || '']); } else short = true; } else { const v = Math.round((parts[i][0] + sign * n) * 100) / 100; if(v < 0) short = true; else { parts[i][0] = v; if(u && !parts[i][1]) parts[i][1] = u; } }
-  if(short) return false;
-  w.hero.money = parts.filter(p => p[0] > 0).map(p => one(p[0] + ' ' + p[1])).join(', ') || 'пусто'; return true;
-}
-
 /* ---------- Разбор строк «ключ: значение; поле: значение» ---------- */
 const LINE = /^[\s\-–—*•#>]*\**\s*([А-Яа-яЁёA-Za-z][А-Яа-яЁёA-Za-z ]{1,24}?)\s*\**\s*[:：]\s*\**\s*(.*)$/;
 const cleanVal = v => one(v).replace(/^\*+|\*+$/g, '').trim();
 /* Латинские буквы-двойники и близкие названия строк: «уликa», «следствие» */
-const TWIN = {a:'а', c:'с', e:'е', o:'о', p:'р', x:'х', y:'у', k:'к'}, SAME = {'следствие':'последствие', 'последствия':'последствие', 'рядом с героем':'рядом', 'знал':'узнал', 'предмет':'вещь', 'локация':'место', 'отношения':'отношение', 'улики':'улика', 'факты':'факт', 'привычка':'обычай', 'традиция':'обычай', 'обещания':'обещание', 'подарки':'подарок', 'переживания':'переживание', 'умерла':'умер', 'погиб':'умер', 'погибла':'умер'};
+const TWIN = {a:'а', c:'с', e:'е', o:'о', p:'р', x:'х', y:'у', k:'к'}, SAME = {'следствие':'последствие', 'последствия':'последствие', 'рядом с героем':'рядом', 'знал':'узнал', 'предмет':'вещь', 'локация':'место', 'отношения':'отношение', 'улики':'улика', 'факты':'факт', 'привычка':'обычай', 'традиция':'обычай', 'расценка':'цена', 'расценки':'цена', 'цены':'цена', 'обещания':'обещание', 'подарки':'подарок', 'переживания':'переживание', 'умерла':'умер', 'погиб':'умер', 'погибла':'умер'};
 const keyOf = k => { k = k.toLowerCase().replace(/ё/g, 'е').trim(); if(/[а-я]/.test(k)) k = k.replace(/[aceopxyk]/g, c => TWIN[c]); return SAME[k] || k; };
 function parseLines(text){
   const out = []; for(const raw of String(text || '').split('\n')){
@@ -927,7 +919,7 @@ function findPlace(w, name){ const l = one(name).toLowerCase(), A = stemSet(name
 
 /* ---------- Применить итог хода ---------- */
 const RANKS = ['новичок', 'умелый', 'мастер', 'великий', 'за пределом людского'];
-const OOC_KEYS = /^(исправить|изменилось|факт|герой|вещь|вещи|деньги|состояние|умение|узнал|узнала|отношение|место|судьба|тайна|тайна закрыта|рядом|человек|желание|обычай|обещание|обещание закрыто|подарок|переживание|отпустило|погода|линия закрыта)$/;
+const OOC_KEYS = /^(исправить|изменилось|факт|герой|вещь|вещи|деньги|цена|состояние|умение|узнал|узнала|отношение|место|судьба|тайна|тайна закрыта|рядом|человек|желание|обычай|обещание|обещание закрыто|подарок|переживание|отпустило|погода|линия закрыта)$/;
 function applyEnd(g, lines, scene, tn, ooc){
   const w = g.w, ch = [], warn = [], fix = [], t0 = w.t, near0 = w.here.slice(); let placeSet = false, hereSet = false, timeSet = false, sum = '';
   const names = new Set(w.people.map(p => p.name).concat(w.hero.name).flatMap(nameStems)), low = t => { t = String(t || ''); const f = wordsOf(t)[0] || ''; return names.has(stem(f)) || f.length > 1 && f === f.toUpperCase() ? t : t ? t[0].toLowerCase() + t.slice(1) : t; };
@@ -1005,8 +997,7 @@ function applyEnd(g, lines, scene, tn, ooc){
         const bareIt = x => stemSet(x.replace(/\([^)]*\)/g, '')); let i = w.hero.items.findIndex(x => alike(S, bareIt(x)) >= .6 || x.toLowerCase() === nm.toLowerCase()); if(i < 0 && minus) i = w.hero.items.findIndex(x => S.size && inside(S, bareIt(x)) >= .99);
         if(minus){ if(i >= 0){ say('Больше нет: ' + w.hero.items[i]); w.hero.items.splice(i, 1); } else if(/^\d/.test(nm) && w.hero.money && changeMoney(w, -1, parseFloat(nm), nm.replace(/^[\d.,\s]+/, ''))) say('Деньги: ' + w.hero.money); else warn.push('нет такой вещи: ' + nm); } else if(i >= 0) w.hero.items[i] = nm.length > w.hero.items[i].length ? nm : w.hero.items[i]; else { w.hero.items.push(nm); say('Появилось: ' + nm); } }
     }
-    else if(k === 'деньги'){ const ms = [...v.matchAll(/([+\-−–])\s*(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё]*)/g)];
-      if(ms.length){ const was = w.hero.money; let bad = ''; for(const m of ms) if(!bad && !changeMoney(w, m[1] === '+' ? 1 : -1, parseFloat(m[2].replace(',', '.')), m[3])) bad = one(m[0]); if(bad){ w.hero.money = was; warn.push('не хватило денег: ' + bad); say('Денег не хватило, кошелёк не тронут: ' + (was || 'пусто')); fix.push('герой не мог заплатить «' + bad + '»: у него есть только ' + (was || 'ничего') + '. Кошелёк не изменился, учти это'); continue; } } else w.hero.money = v; say('Деньги: ' + w.hero.money); }
+    else if(k === 'деньги' || k === 'цена'){ const r = k === 'цена' ? priceLine(g, v, tn, ooc) : moneyLine(g, v, scene, tn, ooc); if(r.warn) warn.push(r.warn); if(r.say) say(r.say); if(r.fix) fix.push(r.fix); }
     else if(k === 'состояние'){ const x = EMPTY.test(v) || /^(здоров|в порядке|норм|цел)/i.test(v) ? '' : v; if(x !== w.hero.state){ w.hero.state = x; say('Состояние: ' + (x || 'в порядке')); } }
     else if(k === 'умение'){ const [n, r] = headTail(v); setSkill(w, n, r); say('Умение: ' + n + (r ? ', ' + r : '')); }
     else if(k === 'справка'){ if(booksOf(g).length) for(const x of v.split(/\s*;\s*/).slice(0, 3)) if(!EMPTY.test(x)) w.ref = w.ref.filter(q => q.x !== x && tn - q.tn < 4).concat({x:x.slice(0, 90), tn}).slice(-4); }
@@ -1029,7 +1020,7 @@ function applyEnd(g, lines, scene, tn, ooc){
   if(w.t === t0 && !timeSet) w.t += 5;
   if(!sum){ warn.push('нет строки «итог»'); sum = shortSum(scene); }
   w.log.push({tn, t:w.t, x:sum.slice(0, 420), place:w.place});
-  runPlans(w, tn); runBonds(w, tn, scene);
+  tidyTwins(w); runPlans(w, tn); runBonds(w, tn, scene);
   return {ch, warn, fix, sum, jumped:w.t - t0 >= 180};
 }
 function shortSum(scene){ const s = String(scene).replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]+/g) || [scene]; const good = s.filter(x => !/^\s*[—–]/.test(x) && x.length > 30); return one((good[good.length - 1] || s[0] || '').slice(0, 260)); }
@@ -1482,6 +1473,98 @@ async function docxText(b){
   return (xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || []).map(q => { const s = (q.match(/<w:pStyle w:val="([^"]+)"/) || [])[1], t = un([...q.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)[ /]/g)].map(m => m[1] != null ? m[1] : m[2] === 'tab' ? ' ' : '\n').join('')).trim(); return t && lv[s] ? '\n' + '#'.repeat(lv[s]) + ' ' + t.replace(/\n/g, ' ') : t; }).join('\n').trim();
 }
 
+/* ================= ДЕНЬГИ И ЦЕНЫ =================
+   Кошелёк считает код: знает курс, разменивает, не берёт одну плату дважды.
+   Цены ведущий видит каждый ход: из энциклопедии, от игрока и те, что уже звучали в игре */
+const skel = s => stem(String(s || '').toLowerCase().replace(/(?<=.{3})(ыми|ими|ых|их|ым|им|ого|его|ому|ему|ую|юю|ая|яя|ое|ые|ие|ый|ой)$/, '')).replace(/[аеёиоуыэюяьъй]/g, '');
+/* «марка» и «марок», «грош» и «грошей» — одна монета */
+const sameCoin = (a, b, loose) => { const A = skel(a), B = skel(b), n = Math.min(A.length, B.length); return n >= 2 && A === B || n >= (loose ? 2 : 3) && (A.startsWith(B) || B.startsWith(A)); };
+const COIN_NO = /^(рав|за$|или$|либо$|это$|по$|в$|на$|и$|а$|да[её]т|стои|меня|обмен|прини|монет)/i, ADJ = /(ый|ий|ой|ая|яя|ое|ые|ие|ых|их|ым|им|ую|ому)$/i;
+let coinsWas = null;
+/* «1 крона = 10 марок или 100 грошей» → [{n:[слова], v:сколько в самых мелких}] */
+function coins(w){
+  const src = one(w.money); if(coinsWas && coinsWas.src === src) return coinsWas.L; const G2 = [], E = [], id = W => { let i = G2.findIndex(g => g.some(a => W.some(b => sameCoin(a, b)))); if(i < 0) i = G2.push([]) - 1; for(const x of W) if(!G2[i].some(a => a.toLowerCase() === x.toLowerCase())) G2[i].push(x); return i; };
+  for(const c of digits(src.toLowerCase().replace(/ё/g, 'е')).split(/[;.\n]|,(?!\s*(?:или|либо|то есть|=))/)){
+    const T = [...c.matchAll(/(\d+(?:[.,]\d+)?)\s+([а-яa-z]+)(?:\s+([а-яa-z]+))?/gi)].map(m => ({n:parseFloat(m[1].replace(',', '.')), w:[m[2]].concat(ADJ.test(m[2]) && m[3] && !COIN_NO.test(m[3]) ? [m[3]] : []).filter(x => !COIN_NO.test(x))})).filter(t => t.n > 0 && t.w.length);
+    if(T.length > 1) for(let i = 1; i < T.length; i++) E.push([id(T[0].w), id(T[i].w), T[i].n / T[0].n]);
+  }
+  const V = G2.map(() => 0); if(V.length) V[0] = 1; for(let k = 0; k < E.length + 1; k++) for(const [a, b, r] of E){ if(V[a] && !V[b]) V[b] = V[a] / r; else if(V[b] && !V[a]) V[a] = V[b] * r; }
+  const lo = Math.min(...V.filter(Boolean)), L = E.length && V.every(Boolean) ? G2.map((n, i) => ({n, v:Math.round(V[i] / lo * 1e4) / 1e4})).sort((a, b) => b.v - a.v) : []; coinsWas = {src, L}; return L;
+}
+const coinOf = (w, unit) => { const U = wordsOf(unit); return U.length ? coins(w).findIndex(c => c.n.some(a => U.some(b => sameCoin(a, b, true)))) : -1; };
+/* Цена всей суммы в мелких монетах; null — курс неизвестен */
+const worth = (w, L) => { let s = 0; for(const [n, u] of L){ const i = coinOf(w, u); if(i < 0) return null; s += n * coins(w)[i].v; } return s; };
+const numbers = t => digits(String(t).toLowerCase().replace(/ё/g, 'е').replace(/[,.;:!?—–«»()]/g, ' ').replace(/\s+/g, ' '));
+const r2 = n => Math.round(n * 100) / 100;
+function changeMoney(w, sign, n, unit){
+  if(!isFinite(n)) return false; const C = coins(w), P = [...String(w.hero.money || '').matchAll(/(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё]*)/g)].map(m => ({n:parseFloat(m[1].replace(',', '.')), u:m[2], c:coinOf(w, m[2])}));
+  const u = wordsOf(unit)[0] || '', c = coinOf(w, u); let p = !u ? (P.length === 1 ? P[0] : P[P.length - 1]) : P.find(x => c >= 0 ? x.c === c : sameCoin(x.u, u) || !x.u && P.length === 1);
+  if(!p){ if(sign < 0 && c < 0) return false; p = {n:0, u:u || (C.length ? C[C.length - 1].n[0] : w.money.split(/[\s,(]/)[0] || ''), c}; P.push(p); }
+  if(!p.u && u) p.u = u; if(sign > 0) p.n = r2(p.n + n);
+  else {
+    let need = n; const v = p.c >= 0 ? C[p.c].v : 0;
+    /* Мелочи не хватает — размениваем крупную; крупной нет — платим мелочью на ту же сумму */
+    if(p.n < need && v){ const known = P.filter(x => x.c >= 0); if(known.reduce((s, x) => s + x.n * C[x.c].v, 0) + 1e-6 < need * v) return false; const big = known.filter(x => C[x.c].v > v).sort((a, b) => C[a.c].v - C[b.c].v); while(p.n < need){ const b = big.find(x => x.n >= 1); if(!b) break; b.n = r2(b.n - 1); p.n = r2(p.n + C[b.c].v / v); }
+      if(p.n < need){ let rest = (need - p.n) * v; need = p.n; for(const s of known.filter(x => C[x.c].v < v).sort((a, b) => C[b.c].v - C[a.c].v)){ const k = Math.min(s.n, Math.floor(rest / C[s.c].v + 1e-6)); s.n = r2(s.n - k); rest -= k * C[s.c].v; } if(rest > .01) return false; } }
+    if(p.n < need) return false; p.n = r2(p.n - need);
+  }
+  if(P.every(x => x.c >= 0)) P.sort((a, b) => a.c - b.c); w.hero.money = P.filter(x => x.n > 0).map(x => one(x.n + ' ' + x.u)).join(', ') || 'пусто'; return true;
+}
+/* «+ 60» без монеты: какая монета названа в сцене рядом с этим числом, а если нигде — о какой там больше говорят */
+function guessCoin(w, n, text){
+  const C = coins(w); if(!C.length) return ''; const t = numbers(text), W = t.match(/[а-яa-z]+|\d+(?:[.,]\d+)?/g) || [], cnt = C.map(() => 0), said = []; let near = '';
+  W.forEach((x, i) => { if(/^\d/.test(x)) return; const k = C.findIndex(c => c.n.some(a => sameCoin(a, x))); if(k < 0) return; cnt[k]++; said[k] = x; if(!near && [W[i - 1], W[i - 2]].some(y => parseFloat(y) === n)) near = x; }); if(near) return near; const m = Math.max(...cnt), k = m ? cnt.lastIndexOf(m) : C.length - 1; return said[k] || C[k].n[0].replace(/([ыи])м$/, '$1х');
+}
+const PAY = /плат|плач|оплат|отда[юе]|отсчит|рассчит|расплат|клад[уе]|протяг|вруч|покупа|беру|возьму/i, MORE = /(?<![а-я])(ещ[её]|снова|опять|повтор|втор[а-я]+|добав)/i;
+const TAKE = u => /(?<![а-я])(бер[уе]|забира|забер|приним|приня|сгреб|получа|пряч|убира|клад|пересчит)/i.test(u) && /(плат|деньг|денег|монет|серебр|золот|мед[ьи]|наград|заработ|гонорар|кошел)/i.test(u);
+/* Строка «деньги». Возвращает {say, warn, fix}: что записать в разбор хода */
+function moneyLine(g, v, scene, tn, ooc){
+  const w = g.w, h = w.hero, S = String(v).split(/\s*;\s*/), isWhy = s => /^(за что|от кого|кому|у кого|почему|за)\s*:/i.test(s), why = one(S.filter(isWhy).map(s => s.replace(/^[^:]*:/, '')).join(', ')).slice(0, 90), head = S.filter(s => !isWhy(s)).join(', '), out = {}, L = []; let sg = 0;
+  for(const m of head.matchAll(/([+\-−–])?\s*(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё]*)/g)){ if(m[1]) sg = m[1] === '+' ? 1 : -1; else if(!sg || coinOf(w, m[3]) < 0) continue; L.push([parseFloat(m[2].replace(',', '.')), m[3], sg]); }
+  if(!L.length){
+    if(/^\s*(пусто|ничего|нет|0(?![\d.,]))/i.test(head)){ h.money = 'пусто'; return {say:'Деньги: пусто'}; } const nums = [...head.matchAll(/(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё]*)/g)]; if(!nums.length) return {warn:'деньги без числа: ' + head};
+    sg = ooc ? 0 : /получ|заработ|выруч|дали|вернул|наш[её]л/i.test(head) ? 1 : /потрат|заплат|отдал|оплат|уш[лё]|стоил/i.test(head) ? -1 : 0; if(!sg){ h.money = one(head); return {say:'Деньги: ' + h.money}; } for(const m of nums) if(coinOf(w, m[2]) >= 0 || nums.length === 1) L.push([parseFloat(m[1].replace(',', '.')), m[2], sg]);
+  }
+  const u = String((g.turns[tn] || {}).u || ''); for(const x of L) if(!x[1]) x[1] = guessCoin(w, x[0], scene + ' ' + u);
+  const was = h.money, put = (A, k) => { for(const [n, c, s] of A) if(!changeMoney(w, s * k, n, c)){ h.money = was; return one((s * k > 0 ? '+ ' : '- ') + n + ' ' + c); } return ''; };
+  /* Одну плату часто пишут дважды: когда её кладут на стол и когда забирают */
+  const p = w.purse[w.purse.length - 1], sign = L.every(x => x[2] === L[0][2]) ? L[0][2] : 0, close = p && !ooc && sign && p.s === sign && tn > p.tn && !g.turns.slice(p.tn + 1, tn).some(t => t.kind !== 'ooc' && t.kind !== 'note');
+  if(close){
+    const a = worth(w, p.c), b = worth(w, L), same = a != null && b != null ? Math.abs(a - b) < .01 : JSON.stringify(p.c.map(x => [x[0], skel(x[1])])) === JSON.stringify(L.map(x => [x[0], skel(x[1])])), A = stemSet(p.x), B = stemSet(why), kin = overlap(A, B) > 0, alien = A.size && B.size && !kin, more = MORE.test(u);
+    if(sign > 0 ? TAKE(u) && !(alien && !same) || same && !more && !alien : same && !more && !alien && PAY.test(u)) { p.tn = tn; return {warn:'эта плата уже учтена: ' + one(head)}; }
+    const asked = (g.turns[p.tn] || {}).u || ''; if(sign < 0 && !alien && PAY.test(u) && (kin || /сколько|почём|почем|какая цена|цену/i.test(asked) && !PAY.test(asked))){ const m0 = h.money; if(!put(p.c, -1)){ const bad = put(L, 1); if(!bad){ Object.assign(p, {tn, c:L, x:why || p.x}); return {say:'Деньги: ' + h.money}; } } h.money = m0; }
+  }
+  const bad = put(L, 1); if(bad) return {warn:'не хватило денег: ' + bad, say:'Денег не хватило, кошелёк не тронут: ' + (was || 'пусто'), fix:'герой не мог заплатить «' + bad + '»: у него есть только ' + (was || 'ничего') + '. Кошелёк не изменился, учти это'};
+  w.purse = w.purse.concat({tn, s:sign, c:L, x:why}).slice(-8); out.say = 'Деньги: ' + h.money + (why ? ' (' + why + ')' : ''); return out;
+}
+const purseText = p => p.c.map(([n, c, s]) => (s > 0 ? '+ ' : '− ') + n + ' ' + c).join(', ') + (p.x ? ' (' + p.x + ')' : '');
+
+/* ---------- Цены ---------- */
+const near = (a, b) => { const A = stemSet(a), B = stemSet(b); return one(a).toLowerCase() === one(b).toLowerCase() || A.size && B.size && alike(A, B) >= .6; };
+/* Названная цена держится. Сменить её может игрок или ведущий, назвавший причину */
+function addPrice(w, x, p, where, why, tn, mine){
+  x = one(x).slice(0, 110); p = one(p).slice(0, 70); where = one(where).slice(0, 70); if(!x || !p || EMPTY.test(p) || !/\d|бесплат|даром/i.test(digits(p.toLowerCase())) && !coins(w).some(c => c.n.some(a => wordsOf(p).some(b => sameCoin(a, b))))) return 0;
+  const q = w.prices.find(y => near(y.x, x) && (!y.where || !where || overlap(stemSet(y.where), stemSet(where)) > 0)); if(q){ if(one(q.p).toLowerCase() === p.toLowerCase()) return 0; if(!mine && (q.mine || !why)) return -1; q.p = p; q.tn = tn; if(where) q.where = where; if(mine) q.mine = true; return 1; }
+  w.prices.push(Object.assign({id:uid(), x, p, where, tn}, mine ? {mine:true} : {})); while(w.prices.length > 60){ const i = w.prices.findIndex(y => !y.mine); if(i < 0) break; w.prices.splice(i, 1); } return 1;
+}
+function priceLine(g, v, tn, ooc){ const f = fields(v), S = f.head.split(/\s+[—–-]\s+/), p = f.get('сколько', 'цена') || (S.length > 1 ? S.pop() : ''), x = S.join(' — '), r = addPrice(g.w, x, p, f.get('где', 'кто', 'у кого', 'с кем'), f.get('почему', 'причина'), tn, ooc); return r > 0 ? {say:'Цена: ' + low1(x) + ' — ' + p} : r < 0 ? {warn:'цена уже названа другой: ' + x} : {}; }
+/* Строки энциклопедии, где названы цены: статья, в которой их больше всего, и ещё пара строк о том месте, где герой */
+let lpWas = null;
+function lorePrices(g){
+  const C = coins(g.w); if(!C.length || !booksOf(g).length) return []; const K = corpus(g); if(lpWas && lpWas.K === K && lpWas.m === g.w.money) return lpWas.R; const R = [], noun = C.flatMap(c => c.n.filter(x => !ADJ.test(x) || c.n.length === 1));
+  for(const p of K.P){ if(!wordsOf(p.x).some(b => noun.some(a => sameCoin(a, b)))) continue; let on = false, n = 0; const L = []; for(const s of sentences(p.x)){ const hit = wordsOf(s).some(b => noun.some(a => sameCoin(a, b))), d = (numbers(s).match(/\d+(?:[.,]\d+)?/g) || []).length + (/стоит|стоят/i.test(s) ? 1 : 0); if(d && (hit || on && /^(за|от|ещё|комнат|один|одна)/i.test(s.trim()))){ L.push(s); n += d; on = true; } else on = false; } if(L.length) R.push({p, L, n}); }
+  R.sort((a, b) => b.n - a.n); lpWas = {K, m:g.w.money, R}; return R;
+}
+function moneyText(g, query, shown){
+  const w = g.w, n = g.turns.length, out = [], Q = stemSet(query + ' ' + w.place), R = lorePrices(g), set = R.length ? loreCore(g).set : new Set(), seen = p => set.has(p) || shown && shown.has(p);
+  if(w.money) out.push('- Монеты: ' + dot(clip(w.money, 260)));
+  if(R.length && R[0].n >= 3 && !seen(R[0].p)) out.push('- Обычные цены: ' + clip(R[0].L.join(' '), 620));
+  const here = R.slice(R.length && R[0].n >= 3 ? 1 : 0).filter(r => !seen(r.p) && overlap(new Set([...r.p.a.names]), Q) > 0).slice(0, 2); for(const r of here) out.push('- ' + r.p.a.title + ': ' + clip(r.L.join(' '), 260));
+  const P = w.prices.map(p => [overlap(stemSet(p.x + ' ' + p.where), Q) * 3 + (p.mine ? 2 : 0) + (n - p.tn < 12 ? 1 : 0), p]).sort((a, b) => b[0] - a[0] || b[1].tn - a[1].tn); let left = 170; const T = []; for(const [, p] of P){ const s = p.x + (p.where ? ' (' + p.where + ')' : '') + ' — ' + p.p, k = est(s) + 2; if(k > left) continue; left -= k; T.push(s); } if(T.length) out.push('- Уже назначено: ' + T.join('; '));
+  const L = w.purse.filter(p => n - p.tn <= 4).slice(-3); if(L.length) out.push('- Последние расчёты, они уже в кошельке: ' + L.map(purseText).join('; '));
+  return out.length ? '\n\nДЕНЬГИ И ЦЕНЫ (для богатого и бедного одни и те же)\n' + out.join('\n') : '';
+}
+
 /* ================= ПРАВИЛА ВЕДУЩЕГО =================
    Без готовых фраз-примеров (модели их копируют) и без чисел-лимитов (модели принимают их за цель). */
 const P_RULES = `Ты ведущий текстовой ролевой игры для одного взрослого игрока. Игрок решает за героя, всё остальное твоё: люди, места, погода, случай, последствия. Мир вымышлен и живёт сам по себе, герой в нём один из многих.
@@ -1510,6 +1593,10 @@ const P_RULES = `Ты ведущий текстовой ролевой игры 
 - Спрашивают о том, что им нужно сейчас, конкретно и по своей причине. Расплывчатый вопрос о душе, планах или тайнах героя, лишь бы передать ход, не годится.
 - В опасности одни нападают, другие замирают, бегут, торгуются, сдаются. Бой длится столько, сколько требуют силы, мотивы и условия. Противники думают: обходят, отступают, хитрят, зовут своих. Показывай живой момент схватки и отдавай ход.
 - Звери ведут себя как звери.
+
+ДЕНЬГИ
+- Цену задают вещь, место и время, а не кошелёк героя: сколько бы у него ни было, она та же. Держись блока ДЕНЬГИ И ЦЕНЫ, а новую цену или плату соразмеряй с названными там и с тем, сколько здесь зарабатывают за день.
+- Дороже или дешевле обычного бывает по причине, и её видно в сцене: нехватка, редкая вещь, особая работа, торг, обман, щедрость. Названная цена и уговор о плате сами не меняются.
 
 КАК ПИСАТЬ
 - По-русски, без иностранных слов, во втором лице («ты»), в настоящем времени. Реплика — с новой строки, через тире.
@@ -1553,7 +1640,8 @@ const P_FORMAT = `ФОРМАТ ОТВЕТА: три части, метки пи�
 переживание: имя; что: сильное чувство и из-за чего; держится: дни, недели или месяцы (тяжёлое или очень светлое, после которого человек ещё долго не прежний)
 узнал: имя — что именно; от кого: имя, или как увидел сам
 вещь: + название или - название
-деньги: + сколько или - сколько
+деньги: + сколько каких монет или - сколько каких монет; за что: … (один раз, когда монеты перешли из рук в руки; названная, но не уплаченная цена сюда не идёт)
+цена: что — сколько; где: … (когда впервые назвали цену или уговорились о плате; если прежняя цена сменилась, добавь «почему: …»)
 состояние: раны, усталость, прочее; или здоров
 умение: название — ступень
 факт: новое постоянное о мире
@@ -1584,7 +1672,8 @@ const P_WORLD = `Ты создаёшь мир для текстовой роле
 мир: название
 суть: несколько предложений — что это за место, чем оно особенное, как там живётся
 закон: как устроено что-то важное (сила, власть, вера, техника, обычай) — отдельной строкой каждое, сколько нужно миру
-деньги: как называются
+деньги: какие здесь монеты и сколько одних в других
+цена: что — сколько (отдельной строкой каждая: простая еда, ночлег, одежда, дорога, день простой работы; соразмерно друг другу)
 герой: имя; кто: …; вид: …; характер: …; прошлое: …
 умение: название — ступень (новичок, умелый, мастер, великий, за пределом людского)
 вещь: что у героя с собой, каждая отдельно
@@ -1732,6 +1821,7 @@ function buildTurn(g, u, kind, modelId, leap, gap){
   const ar = archiveRecall(book.archive, u, prev ? prev.text.slice(-500) : ''); if(ar) c += '\n\nИЗ ДАВНЕЙ ЛЕТОПИСИ (уже произошло, не повторяй как новые события)\n' + ar;
   if(an.length || rc.length){ c += '\n\nВСПОМНИЛОСЬ ПО ТЕМЕ (из старых сцен, это уже было)'; for(const a of an){ const t = g.turns.find(x => x.id === a.turn); if(t) c += '\n- ' + dayRu(t.t0) + ', дословно: ' + one(t.text).slice(0, 2600); } for(const r of rc) c += '\n- ' + dayRu(r.t.t0) + ': ' + (r.t.kind === '' && r.t.u ? '(герой: ' + one(r.t.u).slice(0, 160) + ') ' : '') + r.ex; }
   const lr = loreTurn(g, u, kind, prev); if(lr && lr.text) c += '\n\nИЗ ЭНЦИКЛОПЕДИИ (статьи по теме хода, справка для тебя)\n' + lr.text;
+  c += moneyText(g, query, lr && lr.set);
   if(kind !== 'ooc'){
     const rp = repeats(g); if(rp.length) notes.push('эти обороты уже звучали не раз, найди другие слова: ' + rp.map(x => '«' + x + '»').join(', '));
     if(kind === '' && TRAVEL.test(u)) notes.push('жребий на случай, если герой окажется в новом для него месте: люди там сейчас заняты вот чем — ' + lot(w) + '. Подгони под место; если он вернулся в знакомое, забудь о жребии');
@@ -1748,7 +1838,7 @@ function buildTurn(g, u, kind, modelId, leap, gap){
   if(kind === 'start') c += '\n\n[Открой первую сцену. Начало: ' + (w.start || 'выбери живой момент, а не пробуждение') + '. Покажи место, героя в нём и жизнь, которая уже идёт вокруг. Не объясняй мир справкой и не выводи на сцену всех сразу.]\n\n' + tail(g);
   else if(kind === 'pass') c += '\n\n[Герой ничего не предпринимает: ждёт, слушает, наблюдает. Веди сцену сам: пусть действуют люди и идёт время.]\n\n' + tail(g);
   else if(kind === 'leap') c += '\n\n[Прошло ' + durRu(leap || 0) + '. ' + (u ? 'Как герой провёл это время, сказал игрок: ' + u + '. ' : '') + 'Состояние выше — уже после этого срока: люди и места изменились, это главное. Открой сцену, в которой герой снова среди людей или там, где он был. Покажи перемены через то, что он видит и слышит, не перечисляй их списком и не объясняй всё сразу. В строке «время» напиши только длительность самой сцены. Если состояние, вид или вещи героя за этот срок изменились, запиши.]\n\n' + tail(g);
-  else if(kind === 'ooc') c += '\n\n[Игрок обращается к тебе как к ведущему, вне сцены. Ответь коротко и по делу, сцену не продолжай, служебных частей [[ХОД]] и [[СЦЕНА]] не пиши. Скрытого не выдавай, если он прямо не просит. Если он поправляет факты, в конце добавь [[ИТОГ]] со строками «исправить: было → стало» или «факт: …»; если поправка отменяет тайну, ещё «тайна закрыта: …», суть перепиши из блока ТАЙНЫ. Если игрок хочет, чтобы какая-то история кончилась и больше не возвращалась, добавь [[ИТОГ]] со строкой «линия закрыта: название» из блока ЛИНИИ.]\n\n' + u;
+  else if(kind === 'ooc') c += '\n\n[Игрок обращается к тебе как к ведущему, вне сцены. Ответь коротко и по делу, сцену не продолжай, служебных частей [[ХОД]] и [[СЦЕНА]] не пиши. Скрытого не выдавай, если он прямо не просит. Если он поправляет факты, в конце добавь [[ИТОГ]] со строками «исправить: было → стало» или «факт: …», о цене «цена: что — сколько»; если поправка отменяет тайну, ещё «тайна закрыта: …», суть перепиши из блока ТАЙНЫ. Если игрок хочет, чтобы какая-то история кончилась и больше не возвращалась, добавь [[ИТОГ]] со строкой «линия закрыта: название» из блока ЛИНИИ.]\n\n' + u;
   else c += '\n\n[ХОД ИГРОКА]\n' + u + '\n\n' + (gap ? '[' + cap(durRu(gap)) + ', о которых говорит игрок, уже прошли: состояние выше — после них, люди за это время прожили свои дела. Начни с нынешнего часа, ' + clock(w.t) + ', и держись его. Что изменилось, пусть будет видно по людям и месту, без перечня. В строке «время» напиши только длительность самой сцены.]\n' : '') + tail(g);
   msgs.push({role:'user', content:c});
   return {sys:sysTurn(g, fromTn, book), msgs, info:{win:win.length, old:old.length, recall:rc.length, anchors:an.length, ripe:rq ? rq.n : 0, tok:0, lore:lr ? lr.names : [], loreTok:lr ? lr.tok : 0}};
@@ -1893,7 +1983,7 @@ function applyWorld(g, text){
   for(const [k, v] of parseLines(text)){
     if(EMPTY.test(v)) continue;
     if(k === 'мир' || k === 'название'){ const [a, b] = headTail(v); w.name = a.replace(/[«»"]/g, ''); if(b && !w.essence) w.essence = b; }
-    else if(k === 'суть') w.essence = v; else if(k === 'закон') pushFact(w.laws, v, 0); else if(k === 'деньги') w.money = v; else if(k === 'кошелек') w.hero.money = v;
+    else if(k === 'суть') w.essence = v; else if(k === 'закон') pushFact(w.laws, v, 0); else if(k === 'деньги') w.money = v; else if(k === 'кошелек') w.hero.money = v; else if(k === 'цена'){ const f = fields(v), [a, b] = headTail(f.head); addPrice(w, a, b, f.get('где'), '', 0); }
     else if(k === 'герой'){ const f = fields(v), h = w.hero, [a, b] = f.list.length ? [f.head, ''] : headTail(v); h.name = a; h.who = f.get('кто') || b; h.look = f.get('вид', 'внешность'); h.nature = f.get('характер', 'нрав'); h.past = f.get('прошлое'); }
     else if(k === 'умение'){ const [n, r] = headTail(v); setSkill(w, n, r); } else if(k === 'вещь') w.hero.items.push(v.replace(/^\+\s*/, ''));
     else if(k === 'место'){ const f = fields(v), [a, b] = f.list.length ? [f.head, f.get('вид', 'что')] : headTail(v); w.place = a; w.places.push({name:a, desc:b, tn:0}); }
@@ -2022,7 +2112,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.12';
+const VERSION = '2.13';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -2665,7 +2755,7 @@ function logHtml(){
 function heroHtml(){
   const w = G.w, h = w.hero; if(ui.heroEdit){ const F = (f, l, r) => `<label class="f"><span>${l}</span><textarea data-h="${f}" rows="${r || 2}">${esc(f === 'skills' ? h.skills.map(s => s.name + (s.rank ? ' — ' + s.rank : '')).join('\n') : f === 'items' ? h.items.join('\n') : f === 'facts' ? h.facts.map(x => x.x).join('\n') : h[f])}</textarea></label>`;
     return F('name', 'Имя', 1) + F('who', 'Кто он') + F('look', 'Вид') + F('nature', 'Характер') + F('past', 'Прошлое', 3) + F('skills', 'Умения, каждое с новой строки: название — ступень', 4) + F('items', 'Вещи, каждая с новой строки', 4) + F('money', 'Деньги', 1) + F('state', 'Состояние', 1) + F('facts', 'Ещё о герое', 3) + '<button class="btn main big" data-a="herosave">Сохранить</button><div class="row"><button class="btn ghost" data-a="herono">Не менять</button></div>'; }
-  const sec = w.secrets.filter(s => !s.open && (s.mine || S.peek)); return `<div class="row between" style="margin:0 0 6px"><h3 style="margin:0">${esc(h.name || 'Герой')}</h3><button class="btn" data-a="heroedit">Править</button></div>${[h.who, h.look, h.nature, h.past].filter(Boolean).map(x => `<p>${esc(cap(x))}</p>`).join('')}<p><b>Состояние:</b> ${esc(h.state || 'в порядке')}</p>${h.money ? `<p><b>Деньги:</b> ${esc(h.money)}</p>` : ''}
+  const sec = w.secrets.filter(s => !s.open && (s.mine || S.peek)); return `<div class="row between" style="margin:0 0 6px"><h3 style="margin:0">${esc(h.name || 'Герой')}</h3><button class="btn" data-a="heroedit">Править</button></div>${[h.who, h.look, h.nature, h.past].filter(Boolean).map(x => `<p>${esc(cap(x))}</p>`).join('')}<p><b>Состояние:</b> ${esc(h.state || 'в порядке')}</p>${h.money ? `<p><b>Деньги:</b> ${esc(h.money)}${w.purse.length ? `<span class="dim small" style="display:block">Последнее: ${esc(w.purse.slice(-3).reverse().map(purseText).join('; '))}</span>` : ''}</p>` : ''}
   <h3>Умеет</h3>${h.skills.length ? `<ul class="list">${h.skills.map(s => `<li><span>${esc(s.name)}</span><span class="dim">${esc(s.rank)}</span></li>`).join('')}</ul>` : '<p class="dim">Умения не заданы. Впиши их, чтобы ведущий честно решал исход.</p>'}
   <h3>С собой</h3>${h.items.length ? `<ul class="list">${h.items.map(x => `<li><span>${esc(x)}</span></li>`).join('')}</ul>` : '<p class="dim">Ничего важного.</p>'}${h.facts.length ? `<h3>Ещё</h3><ul class="list">${h.facts.map(x => `<li><span>${esc(x.x)}</span></li>`).join('')}</ul>` : ''}${h.knows && h.knows.length ? `<h3>Узнал</h3><ul class="list">${h.knows.slice().reverse().map(x => `<li><span>${esc(cap(x.x))}</span></li>`).join('')}</ul>` : ''}
   ${sec.length ? `<h3>Тайны</h3><ul class="list">${sec.map(s => `<li><span>${esc(s.x)}<span class="dim small" style="display:block">Знают: ${esc(whoText(s))}${s.clues.length ? '. Заметили неладное: ' + esc([...new Set(s.clues.map(c => c.who))].join(', ')) : ''}</span></span><span class="mb">${edBtn('secrets', s)}<button class="x" data-a="secdel" data-id="${s.id}">Убрать</button></span></li>`).join('')}</ul>` : ''}`;
@@ -2913,6 +3003,7 @@ const edGet = (x, F) => F.get ? F.get(x) : F.list ? (x[F.f] || []).map(y => y.x)
 const ESECS = [
   {k:'laws', t:'Как устроен мир', of:w => w.laws, F:() => [T_('x', 'Закон мира', 4)], mk:v => ({x:v.x, tn:0})},
   {k:'facts', t:'Что известно', of:w => w.facts, F:() => [T_('x', 'Факт', 3)], mk:v => ({x:v.x, tn:G.turns.length})},
+  {k:'prices', t:'Расценки и уговоры', of:w => w.prices, s:p => p.p + (p.where ? ', ' + p.where : ''), F:() => [T_('x', 'За что', 2), T_('p', 'Сколько', 1), T_('where', 'Где или у кого', 1)], mk:v => { if(!v.p){ toast('Напиши, сколько это стоит'); return null; } return {id:uid(), x:v.x, p:v.p, where:v.where, tn:G.turns.length, mine:true}; }, note(){ const R = lorePrices(G); return 'Ведущий видит это каждый ход и держится этих цен. Новые он записывает сам.' + (R.length && R[0].n >= 3 ? ' Из энциклопедии он берёт: ' + clip(R[0].L.join(' '), 620) : ''); }},
   {k:'people', t:'Люди', of:w => w.people, ok:p => p.met || p.mine || G.w.here.includes(p.id), h:p => S.peek ? p.name : callP(p), s:p => !S.peek && p.was ? p.was.who : p.who,
     F:p => S.peek || !p ? [T_('name', 'Имя', 1), T_('who', 'Кто это'), T_('look', 'Вид', 5), T_('nature', 'Характер', 4), T_('voice', 'Речь и голос', 4), T_('past', 'Прошлое', 4), T_('want', 'Хочет'), T_('hide', 'Скрывает'), T_('ties', 'Связи', 4), T_('place', 'Где сейчас', 1)].concat(!p ? [] : [T_('goal', 'Сейчас добивается'), T_('view', 'Считает героя', 1), L_('mem', 'Помнит о герое, каждое с новой строки', x => ({x, w:2, t:G.w.t, first:false})), L_('knows', 'Знает, каждое с новой строки', x => ({x, tn:G.turns.length})), L_('steps', 'Планы, каждый с новой строки', x => ({x, due:G.w.t + 2 * DAY})), N_('warm', 'Тепло'), N_('trust', 'Доверие'), N_('resp', 'Уважение')]) : p.was ? [T_('name', 'Имя', 1)] : [T_('name', 'Имя', 1), T_('who', 'Кто это'), T_('look', 'Вид', 5)],
     mk:v => { if(findPerson(G.w, v.name)){ toast('Такой человек уже есть'); return null; } const p = fixPerson(Object.assign({}, v, {name:cap(v.name), first:G.turns.length})); p.mine = true; p.named = true; return p; }, need:'name'},
@@ -2951,7 +3042,7 @@ function edList(){
   const w = G.w, q = edNorm(one(ui.eq)); if(q.length > 1) return edFound(q); const B = (f, l, r) => `<label class="f"><span>${l}</span><textarea data-w="${f}" rows="${r}">${esc(w[f])}</textarea></label>`;
   let h = `<details class="fold" data-k="e-base"><summary>Основа</summary><div>${B('name', 'Название мира', 1)}${B('essence', 'Описание мира', 8)}${B('money', 'Деньги', 3)}${B('place', 'Где герой сейчас', 1)}${B('hereText', 'Кто ещё вокруг', 1)}${B('weather', 'Погода', 1)}<p class="dim small">Сохраняется сразу.</p></div></details>`;
   for(const s of ESECS){ const A = edRows(s), all = s.of(w).filter(x => !s.vis || s.vis(x)).length, hid = all - A.length, add = s.mk && ui.ed && ui.ed.k === s.k && ui.ed.r === '+'; if(!all && !s.mk) continue;
-    h += `<details class="fold" data-k="e-${s.k}"><summary>${s.t}${A.length ? ': ' + A.length : ''}</summary><div>${add ? edForm(s, null) : s.mk ? `<button class="btn" data-a="ednew" data-k="${s.k}">Добавить</button>` : ''}${s.keep ? '<p class="dim small">Главу можно переписать, но не убрать: по ним разложены сцены книги.</p>' : ''}${A.length ? `<ul class="list arts">${A.map(([x, i]) => edItem(s, x, i)).join('')}</ul>` : ''}${hid ? `<p class="dim small">Скрыто, чтобы не выдать лишнего: ${hid}. Включи внизу «Показывать скрытое».</p>` : ''}</div></details>`; }
+    h += `<details class="fold" data-k="e-${s.k}"><summary>${s.t}${A.length ? ': ' + A.length : ''}</summary><div>${add ? edForm(s, null) : s.mk ? `<button class="btn" data-a="ednew" data-k="${s.k}">Добавить</button>` : ''}${s.keep ? '<p class="dim small">Главу можно переписать, но не убрать: по ним разложены сцены книги.</p>' : ''}${s.note ? `<p class="dim small">${esc(s.note())}</p>` : ''}${A.length ? `<ul class="list arts">${A.map(([x, i]) => edItem(s, x, i)).join('')}</ul>` : ''}${hid ? `<p class="dim small">Скрыто, чтобы не выдать лишнего: ${hid}. Включи внизу «Показывать скрытое».</p>` : ''}</div></details>`; }
   return h + `<div class="row"><button class="btn" data-a="edhero">Править героя</button><button class="btn" data-a="edlore">Править энциклопедию</button></div>`;
 }
 const editHtml = () => `<label class="f"><span>Найти и исправить</span><input id="eq" type="search" value="${esc(ui.eq || '')}" placeholder="Например: вишнёвые" autocomplete="off"><small>Ищет везде: люди, места, законы, главы, энциклопедия.</small></label><div id="elist">${edList()}</div><div style="height:16px"></div>${peekSw()}<div class="row"><button class="btn ghost" data-a="vback">Готово</button></div>`;
@@ -2967,7 +3058,7 @@ function edSave(s, x, v){
   for(const F of s.F(x)){ if(v[F.f] == null) continue; const old = edGet(x, F), raw = v[F.f]; if(raw === old) continue;
     if(F.list){ const d = edLines(x[F.f] || [], raw); for(const [w, y] of W){ const A = (y[F.f] || []).filter(z => !d.gone.has(z.x)).map(z => d.ren.has(z.x) ? Object.assign({}, z, {x:d.ren.get(z.x)}) : z).concat(d.add.map(z => F.list(z))); if(w === G.w) A.sort((a, b) => d.N.indexOf(a.x) - d.N.indexOf(b.x)); y[F.f] = A; if(F.f === 'mem') y.why = A.length ? A[A.length - 1].x : ''; } continue; }
     const nv = F.num ? clamp(Math.round(+raw) || 0, -100, 100) : one(raw); if(F.f === (s.need || 'x') && !nv) continue;
-    for(const [w, y] of W){ if(w !== G.w && edGet(y, F) !== old) continue; if(F.set) F.set(y, nv, w); else { y[F.f] = nv; if(s.k === 'people' && F.f === 'name') renamed(w, y, old); } } }
+    for(const [w, y] of W){ if(w !== G.w && edGet(y, F) !== old) continue; if(s.k === 'prices') y.mine = true; if(F.set) F.set(y, nv, w); else { y[F.f] = nv; if(s.k === 'people' && F.f === 'name') renamed(w, y, old); } } }
 }
 function edGo(k, r){ ui.ed = {k, r, v:{}}; ui.eq = ''; showView('edit'); const d = $(`#elist details[data-k="e-${k}"]`); if(d) d.open = true; const e = $('#elist .art.on') || d; if(e) $('#sbody').scrollTop = Math.max(0, e.getBoundingClientRect().top - $('#sbody').getBoundingClientRect().top + $('#sbody').scrollTop - 10); }
 const edBtn = (k, x) => `<button class="x" data-a="edgo" data-k="${k}" data-r="${esc(secRef(edSec(k), x))}">Изменить</button>`;
