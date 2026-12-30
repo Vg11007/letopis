@@ -2112,7 +2112,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.13';
+const VERSION = '2.13.1';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -2775,7 +2775,7 @@ function loreCard(g){
 }
 function artHtml(g, a, c, used){
   const open = ui.art === a.key, core = a.pieces.some(p => c.set.has(p)), mark = c.all ? '' : g.lore.pin[a.key] === 1 ? 'всегда' : core ? 'основы' : used.has(a.title) ? 'в последнем ходе' : '';
-  return `<li class="art${open ? ' on' : ''}"><button data-a="art" data-k="${esc(a.key)}" aria-expanded="${open}"><b>${esc(a.title)}</b><span class="dim small">${esc([a.path.slice(-1)[0], fmtN(a.tok) + ' ток.', mark].filter(Boolean).join(', '))}</span></button>${open ? (ui.artEdit != null ? `<label class="f"><span class="sr">Текст статьи</span><textarea id="atext" rows="12">${esc(ui.artEdit)}</textarea><small>Пусто — статья исчезнет.</small></label><div class="row"><button class="btn main" data-a="artsave">Сохранить</button><button class="btn" data-a="artno">Не менять</button></div>` : `<div class="atx">${esc(a.x)}</div><div class="row">${c.all ? '' : `<button class="btn" data-a="artpin">${core ? 'Брать только по теме' : 'Показывать ведущему всегда'}</button>`}<button class="btn" data-a="artedit">Править</button></div>`) : ''}</li>`;
+  return `<li class="art${open ? ' on' : ''}"><button data-a="art" data-k="${esc(a.key)}" aria-expanded="${open}"><b>${esc(a.title)}</b><span class="dim small">${esc([a.path.slice(-1)[0], fmtN(a.tok) + ' ток.', mark].filter(Boolean).join(', '))}</span></button>${open ? (() => { const pin = c.all ? '' : `<button class="btn" data-a="artpin" aria-pressed="${!!core}">${core ? 'Видит всегда. Вернуть «по теме»' : 'Показывать ведущему всегда'}</button>`; return ui.artEdit != null ? `<div class="row"><button class="btn main" data-a="artsave">Сохранить</button><button class="btn" data-a="artno">Не менять</button>${pin}</div><label class="f"><span class="sr">Текст статьи</span><textarea id="atext" rows="12">${esc(ui.artEdit)}</textarea><small>Пусто — статья исчезнет.</small></label>` : `<div class="row"><button class="btn" data-a="artedit">Править</button>${pin}</div><div class="atx">${esc(a.x)}</div>`; })() : ''}</li>`;
 }
 function artList(g){
   const c = loreCore(g), l = [...g.turns].reverse().find(t => t.dbg && t.dbg.info), used = new Set(l && l.dbg.info.lore || []), q = one(ui.lq).toLowerCase(), A = c.C.arts.filter(a => !q || (a.path.join(' ') + ' ' + a.title + ' ' + a.x).toLowerCase().includes(q)), hit = a => a.title.toLowerCase().includes(q) ? 0 : 1; if(q) A.sort((a, b) => hit(a) - hit(b));
@@ -2872,7 +2872,7 @@ const ACT = {
   lore(){ Object.assign(ui, {lq:'', ln:40, art:'', artEdit:null, loreAdd:null, back:'', bookEd:null}); showView('lore'); }, loreadd(){ ui.loreAdd = {name:'', text:''}; renderSheet(); $('#sbody').scrollTop = 0; $('#ltext').focus(); }, loreno(){ ui.loreAdd = null; renderSheet(); }, lorefile(){ $('#lfile').click(); }, loremore(){ ui.ln += 80; $('#llist').innerHTML = artList(loreHost()); },
   loresave(){ const a = ui.loreAdd; if(putBook(loreHost(), a.name, a.text)){ ui.loreAdd = null; renderSheet(); toast('Энциклопедия пополнилась'); } },
   loredel(b){ const g = loreHost(), x = loreBook(g, b.dataset.id); if(!x || !confirm('Убрать «' + x.name + '» из энциклопедии?')) return; g.lore.books = g.lore.books.filter(y => y !== x); save(); renderSheet(); },
-  art(b){ ui.art = ui.art === b.dataset.k ? '' : b.dataset.k; ui.artEdit = null; drawArts(); }, artpin(){ const g = loreHost(), c = loreCore(g), a = c.C.arts.find(x => x.key === ui.art); g.lore.pin[a.key] = a.pieces.some(p => c.set.has(p)) ? 0 : 1; save(); renderSheet(true); },
+  art(b){ ui.art = ui.art === b.dataset.k ? '' : b.dataset.k; ui.artEdit = null; drawArts(); }, artpin(){ const g = loreHost(), c = loreCore(g), a = c.C.arts.find(x => x.key === ui.art); g.lore.pin[a.key] = a.pieces.some(p => c.set.has(p)) ? 0 : 1; save(); drawArts(); toast(g.lore.pin[a.key] ? 'Теперь ведущий видит это каждый ход' : 'Теперь только по теме'); },
   artedit(){ const g = loreHost(); ui.artEdit = artSource(g, corpus(g).arts.find(x => x.key === ui.art)); drawArts(); $('#atext').focus(); }, artno(){ ui.artEdit = null; drawArts(); }, artsave(){ const g = loreHost(), a = corpus(g).arts.find(x => x.key === ui.art); saveArt(g, a, ui.artEdit); ui.artEdit = null; save(); if(ui.back) leaveView(); else renderSheet(true); toast('Статья сохранена'); },
   new(){ if(busy) return toast('Дождись ответа или останови его'); ui.form = freshForm(); closeSheet(); renderAll(); $('#read').scrollTop = 0; },
   formno(){ ui.form = null; renderAll(); }, tohome(){ G = null; S.cur = ''; save(); renderAll(); },
