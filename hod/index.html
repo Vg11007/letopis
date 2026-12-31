@@ -1581,8 +1581,10 @@ const HOURS = [[/рассвет/, 6], [/(?<![а-я])утр/, 9], [/полдн|п
 const hourIn = s => { for(const [re, h] of HOURS) if(re.test(s)) return h; return null; };
 const atHour = (t, h) => { const d = Math.floor(t / DAY) * DAY + h * 60; return d; };
 function skipOf(t){
-  const s = one(t).toLowerCase().replace(/ё/g, 'е').replace(/"[^"]*"|«[^»]*»|“[^”]*”|„[^“]*“|\(\([\s\S]*?\)\)/g, ' ').replace(/\s+/g, ' ').trim(); if(!s || /^[—–]/.test(s) || s.length > 700) return null;
+  let s = one(t).toLowerCase().replace(/ё/g, 'е').replace(/"[^"]*"|«[^»]*»|“[^”]*”|„[^“]*“|\(\([\s\S]*?\)\)/g, ' ').replace(/\s+/g, ' ').trim(); if(!s || /^[—–]/.test(s) || s.length > 700) return null;
   const N = '(?:\\d+|' + Object.keys(NUMP).join('|') + '|несколько|пара|пару|целый|целая|еще) ', D = '((?:' + N + '){0,2}(?:день|дня|дней|сутки|суток|неделя|неделю|недели|недель))(?![а-я])', V = '(?<![а-я])(?:проходит|проходят|минует|минуют|пролетает|пролетают|спустя|пропускаю|пропускаем|пропусти|пропустим|прошло|прошла|прошли|прошел)(?: (?:еще|примерно|около|где-то|так|ровно|целых|почти|эти|все))*';
+  if(/(?<![а-я])(?:время|день|дата)(?: [а-я]+){0,3} (?:стоит|стояло|стоял|замерло|замер|остановлен[ао]?|остановилось|не (?:идет|шло|меняется|менялся|менялось|движется|двигалось|проходит|прошло))(?![а-я])/.test(s)) return null;
+  s = s.replace(new RegExp('(?<!(?:\\d|' + Object.keys(NUMP).join('|') + ') )(?<![а-я])(дня|дней|суток|недели|недель) (' + Object.keys(NUMP).join('|') + '|\\d+)(?= |[.,;!]|$)', 'g'), '$2 $1');
   let m = s.match(new RegExp(V + ' ' + D)) || s.match(new RegExp('(?:^|[.,;!] )' + D + ' (?:спустя|проходит|проходят|пролетает|пролетают|минует)(?![а-я])')), way = 0;
   if(!m){ m = s.match(new RegExp('^через ' + D + '(?=[ ,.])')); way = 1; } if(!m) return null; const pre = s.slice(Math.max(0, m.index - 24), m.index), post = s.slice(m.index + m[0].length, m.index + m[0].length + 60);
   if(/прош/.test(m[0]) && (/^\s*(с|со|после)(?![а-я])/.test(post) || /(?<![а-я])(с|со|после)(?: [а-я]+){1,2}\s*$/.test(pre))) return null;
@@ -2579,7 +2581,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.18';
+const VERSION = '2.19';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
