@@ -894,7 +894,7 @@ const ownName = (w, p) => { const a = nameKeys(w).get(p.id); return a ? a.own : 
 /* Слова текста: все и те, что с большой буквы. Игрок пишет как придётся, поэтому в его словах буква не важна */
 const heardIn = (t, loose) => { const W = wordsOf(t).concat(String(t || '').match(/(?<![А-Яа-яЁё])[А-Яа-яЁё]{1,2}-[А-Яа-яЁё]{2,}/g) || []).filter(v => !STOPW.has(v.toLowerCase())), all = new Set(W.map(nstem)); return {all, cap:loose ? all : new Set(W.filter(isCap).map(nstem))}; };
 const knownAs = (w, p) => { const a = nameKeys(w).get(p.id), n = a || nameParts(p.name), own = a ? a.own : n.own.map(nstem); return T => own.length ? own.some(s => T.cap.has(s)) : n.all.length > 0 && n.all.every(s => T.all.has(s)); };
-const mentions = (w, t, p) => knownAs(w, p)(t && t.all ? t : heardIn(t));
+const mentions = (w, t, p) => knownAs(w, p)(t && t.all ? t : heardIn(t)) && (!w.people.some(x => x.twin) || (pickTwin(w, baseName(p.name)) || p) === p);
 /* «Сигэ» и «Сигэо» — разные люди: имена на -о и -э не склоняются */
 const sameWord = (a, b) => nstem(a) === nstem(b) && (a.toLowerCase() === b.toLowerCase() || !/[оэ]$/i.test(a) && !/[оэ]$/i.test(b));
 /* «клерки-писари», «студенты вдалеке» — толпа, а не один писарь или студент */
@@ -903,9 +903,43 @@ const KINDRED = /^(?:муж|жена|сын|дочь|брат|сестра|от�
 /* Безымянный человек привязан к месту: «служанка» на другом постоялом дворе — другая служанка */
 const around = (w, x) => w.here.includes(x.id) || x.seenT != null && w.t - x.seenT < DAY / 2 || !x.place || !!w.place && !elsewhere(x.place, w.place) && overlap(stemSet(x.place), stemSet(w.place)) > 0;
 const close = (w, x) => w.here.includes(x.id) || x.seenT != null && w.t - x.seenT < DAY / 2 || !!x.place && !!w.place && !elsewhere(x.place, w.place) && inside(stemSet(x.place), stemSet(w.place)) >= .75;
+/* ---------- Тёзки ----------
+   Одно имя у двоих: «Марта» — студентка, «Марта (официантка)» — другая женщина в другом городе */
+const baseName = n => one(n).replace(/\s*\([^)]*\)\s*$/, ''), farOff = (a, b) => !!one(a) && !!one(b) && (elsewhere(a, b) || !overlap(stemSet(a), stemSet(b)));
+const ANYONE = /^(?:женщин|мужчин|девушк|девочк|мальчи|парен|парн|юнош|молод|стар|пожил|человек|люд|местн|средн|лет|год|котор|одн|город|одет)/i, roleSet = x => new Set([...stemSet(x)].filter(v => !ANYONE.test(v)));
+/* Карточка спорит с записью: другое дело и другое место, а если место то же, то и другой облик */
+function namesake(w, p, card, place){
+  if(LASTING.test(card.who + ' ' + card.look)) return false; const A = roleSet(p.who), B = roleSet(card.who); if(!A.size || !B.size || overlap(A, B) || overlap(B, roleSet([p.past, p.want, p.goal, p.now && p.now.x].concat(p.log.map(l => l.x)).join(' '))) || overlap(A, roleSet(card.past))) return false;
+  if(p.dead || farOff(p.place, place)) return true; const C = stemSet(p.look), D = stemSet(card.look); return C.size >= 3 && D.size >= 3 && Math.max(inside(C, D), inside(D, C)) < .2;
+}
+function twinName(w, name, who, place){
+  const b = cap(baseName(name)), busy = n => w.people.some(x => x.name.toLowerCase() === n.toLowerCase()); if(!busy(b)) return b;
+  const short = x => trimTo(low1(one(x).replace(/^(?:теперь|отныне)\s+/i, '').split(/[,;(:.]|\s(?:и|в|во|на|из|с|со|у|при|котор\S+)\s/)[0]), 26).split(' ').reduce((a, v) => (a + ' ' + v).trim().length > 26 ? a : (a + ' ' + v).trim(), ''), l = short(who) || one(one(place).split(',')[0]).slice(0, 26) || 'другой человек'; let n = b + ' (' + l + ')', i = 2; while(busy(n)) n = b + ' (' + l + ' ' + i++ + ')'; return n;
+}
+/* Кого из тёзок назвали: с пометкой — именно его, без неё — того, кто здесь */
+function pickTwin(w, name){
+  if(!w.people.some(x => x.twin)) return null; const raw = one(name).replace(/[«»"]/g, '').toLowerCase(), q = nameStems(baseName(raw)); if(!q.length) return null;
+  const T = w.people.filter(x => { const a = nameStems(baseName(x.name)); return q.every((v, i) => a[i] === v); }); if(T.length < 2 || !T.some(x => x.twin)) return null;
+  if(raw.includes('(')){ const e = T.find(x => x.name.toLowerCase() === raw); if(e) return e; const R = stemSet(raw.slice(raw.indexOf('('))), m = T.filter(x => overlap(R, stemSet(x.who + ' ' + x.name.slice(baseName(x.name).length)))); if(m.length === 1) return m[0]; }
+  const val = x => (w.here.includes(x.id) ? farOff(x.place, w.place) ? 2 : 4 : x.place && !farOff(x.place, w.place) ? 3 : 0) - (x.dead ? 1.5 : 0); return T.sort((a, b) => val(b) - val(a) || b.seen - a.seen)[0];
+}
+/* Занятые имена, кроме тех, кого ведущий и так видит в запросе */
+const takenNames = (w, shown) => [...new Set(w.people.filter(p => !shown.includes(p) && ownName(w, p).length).map(p => baseName(p.name)))].join(', ');
+/* Двое уже слились в одной карточке: находим ход, где человек вдруг оказался в другом городе, и всё, что после него, отдаём второму */
+function twinCut(g, p){ const N = [p.name].concat(p.aka).map(x => x.toLowerCase()), L = g.turns.filter(t => t.kind !== 'ooc' && String(t.near || '').split(/\s*,\s*/).some(z => N.includes(one(z).toLowerCase()))); let cut = null; for(let i = 1; i < L.length; i++) if(L[i].n - L[i - 1].n > 1 && farOff(L[i - 1].where, L[i].where)) cut = [L[i], L[i - 1]]; if(!cut) for(let i = L.length - 1; i > 0; i--) if(L[i].n - L[i - 1].n > 1){ cut = [L[i], L[i - 1]]; break; } return cut; }
+function splitMan(g, w, p, cut, id, card){
+  const [from, last] = cut, N = nameStems(baseName(p.name)).join(' '), y = fixPerson({id, twin:1, first:from.n, met:true, named:p.named, seen:p.seen, seenT:p.seenT, place:p.place}); card = Object.assign({}, card);
+  /* Второго собираем из строк ведущего, пришедших после этого хода */
+  for(const t of g.turns) if(t.n >= from.n){ const e = String(t.raw || '').match(M_END); if(e) for(const [k, v] of parseLines(t.raw.slice(e.index + e[0].length))) if(k === 'человек'){ const f = fields(v); if(nameStems(baseName(f.head.split(' — ')[0])).join(' ') === N) for(const [a, ...b] of [['who', 'кто'], ['look', 'вид'], ['voice', 'речь'], ['nature', 'характер'], ['past', 'прошлое'], ['want', 'хочет'], ['hide', 'скрывает']]) card[a] = card[a] || f.get(...b); } }
+  for(const a of ['who', 'look', 'voice', 'nature', 'past', 'want', 'hide']){ const x = one(card[a]); if(!x || BLANK.test(x)) continue; y[a] = x; if(one(p[a]) === x) p[a] = ''; else p[a] = one(p[a]).split('; ' + x).join(''); }
+  if(p.now && p.now.t >= from.t0){ if(!y.look) y.look = p.now.x; delete p.now; }
+  const late = m => m.t >= from.t0; y.mem = p.mem.filter(late); p.mem = p.mem.filter(m => !late(m)); y.knows = p.knows.filter(k => k.tn >= from.n); p.knows = p.knows.filter(k => !(k.tn >= from.n)); y.bonds = p.bonds.filter(b => b.t != null && late(b)); p.bonds = p.bonds.filter(b => !y.bonds.includes(b)); y.ache = p.ache.filter(late); p.ache = p.ache.filter(x => !late(x)); if(p.mood && late(p.mood)){ y.mood = p.mood; p.mood = null; }
+  if(y.mem.length){ y.why = p.why; y.view = p.view; p.why = p.mem.length ? p.mem[p.mem.length - 1].x : ''; p.view = ''; }
+  p.seen = last.n; p.seenT = last.t1; p.place = last.where || p.place; delete p.backT; delete p.gapT; y.name = twinName(w, p.name, y.who, y.place); w.people.push(y); w.here = w.here.map(i => i === p.id ? id : i); return y;
+}
 /* Имя в любом падеже и без титула: «Корвуса», «брат Мерр» → «Мерр». how: 'new' — так представляют человека в строке «человек», 'any' — прямо сказано, что это он */
 function findPerson(w, name, how){
-  if(!w.here || !w.places) w = Object.assign({places:[], laws:[], here:[], essence:'', place:''}, w); name = one(name).replace(/[«»"()]/g, '').replace(/[.,;:]+$/, ''); if(!name) return null; const l = name.toLowerCase(), nameless = x => !ownName(w, x).length;
+  if(!w.here || !w.places) w = Object.assign({places:[], laws:[], here:[], essence:'', place:''}, w); const tw = pickTwin(w, name); if(tw) return tw; name = one(name).replace(/[«»"()]/g, '').replace(/[.,;:]+$/, ''); if(!name) return null; const l = name.toLowerCase(), nameless = x => !ownName(w, x).length;
   let p = w.people.find(x => x.name.toLowerCase() === l); if(p && (how || p.seen < 0 || wordsOf(name).length > 1 || !nameless(p) || around(w, p))) return p;
   const bits = n => [...new Set(nameWords(n).filter(v => v.length > 1 && !PREP.test(v)).map(nstem))], q = bits(name), Q = nameParts(name), W = nameWords(name); nameKeys(w); Q.own = Q.own.filter((v, i) => !i && Q.first || !NKEY.land.has(nstem(v))); if(!q.length) return null; const alias = w.people.find(x => (x.aka || []).some(a => a.toLowerCase() === l) && (how === 'any' || nameParts(x.aka.find(a => a.toLowerCase() === l)).own.length || around(w, x))); if(alias) return alias;
   const crowdy = many(name), kin = W.length > 1 && KINDRED.test(W[0].toLowerCase().replace(/ё/g, 'е')) && !Q.own.length  ? stem(W[0]) : '';
@@ -1169,11 +1203,11 @@ function applyEnd(g, lines, scene, tn, ooc){
         let pl = now; if(!pl){ pl = {name, desc:'', tn}; w.places.push(pl); } if(tail) pl.desc = tail; pl.tn = tn; const mk = f.get('след', 'изменилось', 'перемена'); if(mk) markPlace(w, pl, mk); }
     }
     else if(k === 'рядом'){
-      hereSet = true; const flat = one(v.replace(/\([^)]*\)/g, ' ')), same = flat.match(/^(?:вс[её]\s+)?те же(?![а-яё])[\s,;.]*(.*)$/i) || /^(как прежде|без изменений|не меняется|не меняются)\.?$/i.test(flat) && ['', ''];
+      hereSet = true; const flat = one(v.replace(/\([^)]*\)/g, m => w.people.some(p => p.twin && p.name.toLowerCase().endsWith(m.toLowerCase())) ? m : ' ')), same = flat.match(/^(?:вс[её]\s+)?те же(?![а-яё])[\s,;.]*(.*)$/i) || /^(как прежде|без изменений|не меняется|не меняются)\.?$/i.test(flat) && ['', ''];
       if(same && !same[1]){ if(!placeSet){ w.here = w.here.filter(id => !added.has(id) && w.people.some(p => p.id === id && !p.dead)); continue; } hereSet = false; warn.push('место изменилось, но состав рядом не назван'); continue; }
       /* «те же и Корвин», «те же, кроме Нильса» */
       const ids = same && !placeSet ? w.here.filter(id => !added.has(id)) : [], rest = same && !placeSet && w.hereText ? [w.hereText] : [], less = same && /^(?:кроме|без|минус)\s/i.test(same[1]), body = same ? same[1].replace(/^(?:и|плюс|а также|ещ[её]|кроме|без|минус)\s+/i, '') : flat;
-      if(!EMPTY.test(body)) for(const n of body.split(/\s*[,;]\s*|\s+и\s+/)){ if(EMPTY.test(one(n))) continue; const p = person(n); if(less){ if(p && ids.includes(p.id)) ids.splice(ids.indexOf(p.id), 1); continue; } if(p){ if(p.dead){ warn.push(p.name + ' мёртв, но назван рядом'); continue; } if(!ids.includes(p.id)) ids.push(p.id); } else if(!isHero(w, n)) rest.push(one(n)); }
+      if(!EMPTY.test(body)) for(const n of body.split(/\s*[,;]\s*|\s+и\s+/)){ if(EMPTY.test(one(n))) continue; const p = person(n); if(less){ if(p && ids.includes(p.id)) ids.splice(ids.indexOf(p.id), 1); continue; } if(p){ if(p.dead){ warn.push(p.name + ' мёртв, но назван рядом'); continue; } if(!ids.includes(p.id)) ids.push(p.id); if(p.met && !p.twin && p.seenT != null && !near0.includes(p.id) && !w.here.includes(p.id) && ownName(w, p).length && farOff(p.place, w.place) && !lines.some(l => l[0] === 'человек' && one(l[1]).toLowerCase().startsWith(baseName(p.name).toLowerCase()))){ const me = g.turns.find(t => t.n === tn); if(!(me && knownAs(w, p)(heardIn(me.u, true)))) fix.push('рядом назван человек по имени ' + p.name + ', а в записях это ' + (low1(p.who) || 'давний знакомый героя') + ', последнее место: ' + p.place + '. Если здесь другой человек с тем же именем, добавь строку «человек: ' + p.name + '; тёзка: да; кто: …; вид: …»; если тот же, ничего не пиши'); } } else if(!isHero(w, n)) rest.push(one(n)); }
       w.here = ids; w.hereText = rest.join(', ').slice(0, 200);
     }
     else if(k === 'человек' || k === 'новый человек'){
@@ -1186,7 +1220,11 @@ function applyEnd(g, lines, scene, tn, ooc){
       else if(!p){ const y = fixPerson({name:cap(h), who:one(f.get('кто') || tail), look:card.look, first:tn}), both = lines.find(l => l[0] === 'рядом'), L = both ? both[1].toLowerCase() : '', c = w.people.filter(x => samePerson(g, x, y) && !L.split(/\s*[,;(]\s*/).includes(x.name.toLowerCase())); if(c.length === 1){ p = c[0]; const label = callP(p); rename(w, p, y.name); say(cap(label) + ': теперь известно имя — ' + y.name); } }
       /* Та же роль, но описан другой: «служанка» с жабрами и «служанка» на постоялом дворе */
       if(p && !ooc && !ownName(w, p).length && p.seen >= 0 && (!near0.includes(p.id) && tn - p.seen > 3 || newPlace && elsewhere(fields(newPlace).head || newPlace, w.place))){ const O = stemSet(p.who + ' ' + p.look), C = stemSet(card.who + ' ' + card.look); if(O.size >= 3 && C.size >= 3 && Math.max(inside(C, O), inside(O, C)) < .34) p = null; }
-      const fresh = !p; if(fresh){ aside(w, h); p = fixPerson({name:cap(h), first:tn}); w.people.push(p); }
+      /* То же имя, но другой человек: «Марта, официантка» в чужом городе — не студентка Марта. Кого назвал сам игрок, того и ищут */
+      const at = newPlace ? fields(newPlace).head || newPlace : w.place, me = g.turns.find(t => t.n === tn), forced = /^(?:да|другой|другая)/i.test(f.get('тёзка', 'тезка')); let twin = '';
+      if(p && !ooc && !was && forced && near0.includes(p.id) && !p.twin){ const cut = twinCut(g, p); if(cut){ p = splitMan(g, w, p, cut, uid(), card); say('Это разные люди: ' + baseName(p.name) + ' и ' + p.name); continue; } }
+      if(p && !ooc && !was && ownName(w, p).length && !near0.includes(p.id) && !w.here.includes(p.id) && (forced || !(nameWords(baseName(h)).length > 1 && baseName(h).toLowerCase() === baseName(p.name).toLowerCase()) && !(me && knownAs(w, p)(heardIn(me.u, true))) && namesake(w, p, card, at))){ const a = nameStems(baseName(h)).join(' '), o = w.people.find(x => x !== p && !x.dead && nameStems(baseName(x.name)).join(' ') === a && !namesake(w, x, card, at)); if(!o) twin = twinName(w, h, card.who, at); p = o || null; }
+      const fresh = !p; if(fresh){ if(!twin) aside(w, h); p = fixPerson({name:twin || cap(h), first:tn}); if(twin) p.twin = 1; w.people.push(p); }
       for(const a in card) if(!ooc) enrich(p, a, card[a], w.t); else if(card[a] && !BLANK.test(card[a])) setOwn(p, a, card[a]);
       const nt = f.get('характер', 'нрав'), wt = f.get('хочет', 'желание'); if(nt && !BLANK.test(nt)){ if(ooc) setOwn(p, 'nature', nt); else if(!p.nature) p.nature = nt.slice(0, 400); } if(wt && (ooc || !p.want)) p.want = wt.slice(0, 400);
       const pl = f.get('где'); if(pl) p.place = pl; else if(fresh && !ooc){ w.here.push(p.id); added.add(p.id); } const plan = f.all('задумал', 'шаг', 'план'); if(plan.length && !p.steps.length) p.steps = plan.map(x => parseStep(x, w.t)).slice(0, 4);
@@ -1453,13 +1491,13 @@ function strangers(g, max = 3){
 }
 /* Мир придумал дело тому, кого в записях нет: заводим карточку, иначе его план пропал бы */
 function stepWho(g, w, name, made){
-  name = one(name).replace(/[«»"]/g, '').replace(/\s*\([^)]*\)\s*$/, ''); let role = ''; const m = name.match(/^([^,]{2,40}),\s*(.+)$/); if(m && !crowd(g, m[1])){ name = one(m[1]); role = m[2]; }
+  const tw = pickTwin(w, name); if(tw) return tw; name = one(name).replace(/[«»"]/g, '').replace(/\s*\([^)]*\)\s*$/, ''); let role = ''; const m = name.match(/^([^,]{2,40}),\s*(.+)$/); if(m && !crowd(g, m[1])){ name = one(m[1]); role = m[2]; }
   const was = findPerson(w, name, 'any'); if(was){ if(role && !was.who) was.who = role.slice(0, 200); return was; } if(isHero(w, name) || crowd(g, name) || made.n >= 4) return null;
   made.n++; const p = fixPerson({name:cap(name), first:g.turns.length, bg:1, who:role}); if(!p.who && !isProper(g, wordsOf(name)[0])) p.who = low(name); p.named = wordsOf(name).some(v => /^[А-ЯЁ]/.test(v) && isProper(g, v)); w.people.push(p); return p;
 }
 /* Строка «человек» из жизни мира: пустое заполняем, известное не переписываем */
 function stepCard(g, w, v, made){
-  const f = fields(v), [h, tl] = f.head.includes(' — ') ? headTail(f.head) : [f.head, '']; if(!h || h.length > 48 || isHero(w, h)) return null; let p = findPerson(w, h, 'any');
+  const f = fields(v), [h, tl] = f.head.includes(' — ') ? headTail(f.head) : [f.head, '']; if(!h || h.length > 48 || isHero(w, h)) return null; let p = findPerson(w, h, 'any'); if(p && ownName(w, p).length && namesake(w, p, {who:f.get('кто') || tl, look:f.get('вид', 'внешность'), past:f.get('прошлое')}, f.get('где'))) return null;
   if(!p){ if(made.n >= 4 || crowd(g, h)) return null; made.n++; p = fixPerson({name:cap(one(h).replace(/[«»"]/g, '')), first:g.turns.length, bg:1}); p.named = wordsOf(h).some(v => /^[А-ЯЁ]/.test(v) && isProper(g, v)); w.people.push(p); }
   const set = (k, x) => { if(x && !p[k]) p[k] = x.slice(0, 300); }; set('who', f.get('кто') || tl); set('look', f.get('вид', 'внешность')); set('voice', f.get('речь')); set('nature', f.get('характер', 'нрав')); set('want', f.get('хочет')); set('ties', f.get('связи')); set('place', f.get('где')); return p;
 }
@@ -2068,7 +2106,7 @@ const P_FORMAT = `ФОРМАТ ОТВЕТА: три части, метки пи�
 рядом: те же, если место и люди прежние; иначе имена всех, кто сейчас рядом с героем, или никого
 погода: какая сейчас снаружи и время года — только когда она изменилась или тебя попросили её назвать
 Дальше — только то, что в сцене правда изменилось, каждое с новой строки:
-человек: имя; кто: …; вид: …; характер: …; речь: …; прошлое: …; хочет: …; скрывает: … (новый человек, который может появиться снова. Пиши то, что в нём постоянно, а не каким он был в этой сцене. В характере — главное, что им движет, и чем он тяжёл для других; непохоже на тех, кто рядом. О знакомом — только если открылось его имя, тогда добавь «раньше: как он назван в записях», или он изменился надолго, тогда нужное поле начни словом «теперь»)
+человек: имя; кто: …; вид: …; характер: …; речь: …; прошлое: …; хочет: …; скрывает: … (новый человек, который может появиться снова. Имя дай такое, какого в записях нет ни у кого, и не похожее на них. Пиши то, что в нём постоянно, а не каким он был в этой сцене. В характере — главное, что им движет, и чем он тяжёл для других; непохоже на тех, кто рядом. О знакомом — только если открылось его имя, тогда добавь «раньше: как он назван в записях», или он изменился надолго, тогда нужное поле начни словом «теперь»)
 отношение: имя; тепло -1; доверие +1; уважение -1; почему: поступок героя, который человек запомнит (от 1 — чуть, до 3 — перелом; знак ставь по человеку, а не по удаче героя)
 мнение: имя; считает героя: кем он его принимает, верно или ошибочно; настроение: чувство и из-за чего, если останется после сцены (только когда это новое или изменилось)
 желание: имя; хочет: …; задумал: через сколько — что сделает
@@ -2244,7 +2282,7 @@ function nowText(g, query, ripeQ, ooc, away, u){
   t += '\n\nРЯДОМ\n' + ((here.map(p => dossier(w, p)).join('\n') + (w.hereText ? '\n- ещё: ' + w.hereText : '')).trim() || 'никого');
   if(named.length) t += '\n\nО НИХ РЕЧЬ (их здесь нет)\n' + named.map(p => dossier(w, p) + (p.dead ? ' МЁРТВ.' + (p.unk ? ' Герой и те, кто рядом с ним, об этом ещё не знают: весть дойдёт сама.' : '') : p.place ? ' Сейчас: ' + p.place + '.' : '')).join('\n');
   if(local.length) t += '\n\nГДЕ-ТО ПОБЛИЗОСТИ\n' + local.map(p => '- ' + p.name + (p.who ? ' — ' + p.who : '') + (p.met ? '' : ', с героем не знаком') + (p.goal || p.want ? '. Хочет: ' + dot(p.goal || p.want) : '')).join('\n');
-  if(far.length) t += '\n\nДАЛЕКО ОТСЮДА (без своей причины здесь не появятся, новым людям эти имена не давай): ' + far.map(p => p.name + (p.dead ? p.unk ? ' (мёртв, здесь ещё не знают)' : ' (мёртв)' : gone(p) ? ' (обычно здесь, но сейчас: ' + p.place + ')' : '')).join(', ');
+  if(far.length) t += '\n\nДАЛЕКО ОТСЮДА (без своей причины здесь не появятся, новым людям эти имена не давай): ' + far.map(p => p.name + (p.dead ? p.unk ? ' (мёртв, здесь ещё не знают)' : ' (мёртв)' : gone(p) ? ' (обычно здесь, но сейчас: ' + p.place + ')' : p.twin || w.people.some(x => x.twin && x !== p && baseName(x.name) === p.name) ? ' (' + clip(low1(p.who), 50) + ')' : '')).join(', '); const tk = ooc ? '' : takenNames(w, here.concat(named, local, far)); if(tk) t += '\n\nЭТИ ИМЕНА ТОЖЕ ЗАНЯТЫ: ' + tk + '.';
   const ln = w.lines.filter(l => !l.closed && (ooc || (l.own ? asksOf(w, l, query.split('\n')[0]) : touch(l.name + ' ' + l.x)))); if(ln.length) t += '\n\nЛИНИИ, КОТОРЫЕ ИДУТ ЗДЕСЬ\n' + ln.map(l => '- ' + dot(l.name + (l.x ? ': ' + l.x : '')) + (l.next ? ' Если не вмешаться: ' + dot(l.next.replace(/^(без вмешательства|если не вмешаться)[,:]?\s*/i, '')) : '')).join('\n');
   /* Факт, который уже сказан в указании игрока или в карточке стоящего рядом, второй раз не нужен */
   const law = w.rules.filter(r => !r.off).map(r => stemSet(r.x)), cards = here.map(p => [p, stemSet([p.name, p.who, p.look, p.nature, p.voice, p.past, p.hide].join(' '))]), told = f => { const F = stemSet(f.x); return law.some(r => inside(F, r) >= .8) || cards.some(([p, C]) => inside(F, C) >= .75 && mentions(w, f.x, p)); };
@@ -2312,6 +2350,7 @@ function buildStep(g){
   const pc = tempo(g); c += '\n\nТЕМП\nОдин ход игрока сейчас занимает около ' + durRu(pc) + '. Чтобы мир было видно, у двоих-троих, кто недалеко от героя, ближайший шаг должен наступить в пределах от ' + durRu(pc * 3) + ' до ' + durRu(pc * 14) + '; это может быть и их собственное дело, которому герой не нужен. Остальные сроки — по здравому смыслу.';
   const hb = heroBound(w, near.concat(far)); if(hb) c += '\nСейчас ' + hb[0] + ' из ' + hb[1] + ' заняты одним героем, это слишком тесно. Дай хотя бы двоим другую заботу.';
   c += '\n\nЧТО БЫЛО НЕДАВНО\n' + w.log.slice(-10).map(l => '- ' + low(dayRu(l.t)) + ': ' + l.x).join('\n');
+  const tk = takenNames(w, near.concat(far)); if(tk) c += '\n\nЗАНЯТЫЕ ИМЕНА (новым людям не давай): ' + tk;
   c += '\n\nЛЮДИ\n' + near.map(p => dossier(w, p, true) + (p.place ? ' Где: ' + p.place + '.' : '') + (w.here.includes(p.id) ? ' Сейчас рядом с героем.' : '')).join('\n');
   if(far.length) c += '\n\nДАЛЁКИЕ ЛЮДИ (одному-двоим из них дай сейчас повернуть свою жизнь; старое желание, если оно сбылось или остыло, замени)\n' + far.map(p => brief(w, p)).join('\n');
   /* Свежие линии целиком, а забытые и затянувшиеся просим закончить: иначе за сотни ходов их копятся десятки */
@@ -2401,7 +2440,7 @@ const P_AGE = `Ты — скрытая жизнь мира в текстовой
 - Судьба вытекает из желаний, характера, планов и связей, а не из случайных бед. Пусть будет и горькое, и счастливое, и просто обычное.
 - Линии доходят до своего исхода. Из исхода может вырасти новое.
 - Поступки героя не забыты: кому-то они изменили жизнь, где-то о них рассказывают, и часто неточно. Помнят его те, кого он задел, и помнят по-своему.
-- Если кто-то умер или состарился, на его месте есть те, кто пришёл после. Введи тех, кого герой может встретить.
+- Если кто-то умер или состарился, на его месте есть те, кто пришёл после. Введи тех, кого герой может встретить. Имена у них свои, не те, что уже есть в записях.
 - Мир остаётся собой: его суть и законы держатся, а повседневное меняется.
 - За героя ничего не решай, тайн без причины не раскрывай.
 
@@ -2609,7 +2648,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.20';
+const VERSION = '2.21';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -3284,7 +3323,7 @@ function personHtml(p){
   const mem = edit => p.mem.length && !(far && p.mem.every(m => m.t > far.t)) ? `<p style="margin-bottom:4px"><b>Помнит о тебе</b></p><ul class="mem">${p.mem.map((m, i) => far && m.t > far.t ? '' : `<li><span>${esc(cap(m.x))}${w.t - m.t >= DAY ? `<span class="dim small">${esc(durRu(w.t - m.t))} назад</span>` : ''}</span>${edit ? `<button class="x" data-a="memdel" data-id="${p.id}" data-i="${i}">Забыть</button>` : ''}</li>`).join('')}</ul>` : '';
   if(ui.per === p.id){ const all = S.peek || ui.perAll === p.id;
     h = F('name', 'Имя') + (far ? '<p class="dim">Вы давно не виделись. Каким он стал, ты узнаешь при встрече.</p>' : F('who', 'Кто это', 2) + F('look', 'Вид', 2)) + (all ? F('nature', 'Характер', 2) + F('voice', 'Речь', 2) + F('past', 'Прошлое', 2) + F('want', 'Хочет', 2) + F('hide', 'Скрывает', 2) + F('ties', 'Связи', 2) + F('place', 'Где сейчас') : '') + (p.met ? `<div class="row">${[['warm', 'Тепло'], ['trust', 'Доверие'], ['resp', 'Уважение']].map(([f, l]) => `<label class="f" style="flex:1;min-width:80px"><span>${l}</span><input type="number" min="-100" max="100" data-p="${p.id}" data-f="${f}" value="${p[f]}"></label>`).join('')}</div><p class="dim">От −100 до 100, ноль — ровно.</p>${mem(true)}${bondUi(p, true)}` : '')
-      + (all && p.knows.length ? `<p class="hid"><b>Знает:</b></p><ul class="list">${p.knows.map((k, i) => `<li><span>${esc(k.x)}</span><button class="x" data-a="unknow" data-id="${p.id}" data-i="${i}">Забыть</button></li>`).join('')}</ul>` : '') + (all ? '' : `<p class="dim">Характер, речь и секреты скрыты, чтобы не портить игру.</p><button class="btn" data-a="pall" data-id="${p.id}">Править и скрытое</button>`) + `<div class="row"><button class="btn main" data-a="pdone" data-id="${p.id}">Готово</button>${dead ? `<button class="btn" data-a="palive" data-id="${p.id}">На самом деле жив</button>` : ''}<button class="btn danger" data-a="pdel" data-id="${p.id}">Убрать из мира</button></div>`;
+      + (all && p.knows.length ? `<p class="hid"><b>Знает:</b></p><ul class="list">${p.knows.map((k, i) => `<li><span>${esc(k.x)}</span><button class="x" data-a="unknow" data-id="${p.id}" data-i="${i}">Забыть</button></li>`).join('')}</ul>` : '') + (all ? '' : `<p class="dim">Характер, речь и секреты скрыты, чтобы не портить игру.</p><button class="btn" data-a="pall" data-id="${p.id}">Править и скрытое</button>`) + `<div class="row"><button class="btn main" data-a="pdone" data-id="${p.id}">Готово</button>${dead ? `<button class="btn" data-a="palive" data-id="${p.id}">На самом деле жив</button>` : ''}${twinCut(G, p) ? `<button class="btn" data-a="psplit" data-id="${p.id}">Это разные люди</button>` : ''}<button class="btn danger" data-a="pdel" data-id="${p.id}">Убрать из мира</button></div>`;
   } else {
     if((p.dead || p.gone) && !far) h += `<p>${esc(cap(p.gone || 'мёртв'))}</p>`; if(v.look) h += `<p>${esc(cap(v.look))}</p>`; if(p.now && !far) h += `<p class="dim">${here ? 'Сейчас' : 'В последнюю встречу'}: ${esc(low(p.now.x))}</p>`; if(!p.named && p.met && !S.peek) h += '<p class="dim">Имени ты ещё не слышал.</p>'; if(p.met && !far) h += `<p><b>К тебе:</b> ${esc(low(attUi(p)))}</p>`; h += mem(false) + bondUi(p, false);
     if(p.met && !here && v.place) h += `<p class="dim">Последний раз: ${esc(v.place)}${ago ? ', ' + esc(ago) + ' назад' : ''}</p>`;
@@ -3474,6 +3513,7 @@ const ACT = {
   factdel(b){ const k = b.dataset.k, x = G.w[k][+b.dataset.i].x; for(const w of worldsOf(G)) w[k] = w[k].filter(f => f.x !== x); save(); renderSheet(true); }, secdel(b){ const s = G.w.secrets.find(y => y.id === b.dataset.id); if(!s) return; for(const w of worldsOf(G)) w.secrets = w.secrets.filter(y => y.id !== s.id && y.x !== s.x); save(); renderSheet(true); },
   heroedit(){ ui.heroEdit = true; renderSheet(); $('#sbody').scrollTop = 0; }, herono(){ ui.heroEdit = false; renderSheet(); }, edithero(){ document.body.classList.remove('blank'); ui.heroEdit = true; openSheet('hero'); },
   person(b){ openSheet('people'); const d = document.querySelector(`details[data-k="p-${b.dataset.id}"]`); if(d){ d.open = true; $('#sbody').scrollTop = Math.max(0, d.offsetTop - $('#sbody').offsetTop - 8); } },
+  psplit(b){ doneName(); const p = G.w.people.find(x => x.id === b.dataset.id), cut = p && twinCut(G, p); if(!cut || !confirm('Игра спутала двоих людей с именем «' + baseName(p.name) + '»? Прежний останется таким, каким был до хода ' + cut[0].n + ' (' + (cut[1].where || 'прежнее место') + '). Всё, что было позже (' + (cut[0].where || 'новое место') + '), перейдёт к новому человеку.')) return; const id = uid(); for(const w of worldsOf(G)){ const q = w.people.find(x => x.id === p.id); if(q && w.t > cut[0].t0) splitMan(G, w, q, cut, id); } save(); ui.per = id; ui.perName = (G.w.people.find(x => x.id === id) || p).name; renderSheet(true); toast('Теперь это два человека. Проверь карточки'); },
   pedit(b){ doneName(); const p = G.w.people.find(x => x.id === b.dataset.id); ui.per = p.id; ui.perName = p.name; renderSheet(true); }, palive(b){ const p = G.w.people.find(x => x.id === b.dataset.id); for(const w of worldsOf(G)){ const q = w.people.find(x => x.id === p.id); if(q){ q.dead = false; q.gone = ''; delete q.unk; } for(const y of w.queue) if(y.death === p.id) y.done = true; } save(); renderSheet(); toast('Снова среди живых'); }, pdone(){ doneName(); ui.per = ui.perAll = ''; save(); renderSheet(); toast('Сохранено'); },
   memdel(b){ const id = b.dataset.id, x = G.w.people.find(y => y.id === id).mem[+b.dataset.i].x; eachMan(id, p => { p.mem = p.mem.filter(m => m.x !== x); p.why = p.mem.length ? p.mem[p.mem.length - 1].x : ''; }); save(); renderSheet(true); },
   leapgo(){ if(busy) return toast('Дождись ответа или останови его'); const d = parseDur(($('#lpt').value || '').trim(), G.w.t); if(!d || d < DAY) return toast('Впиши срок, например: 3 месяца или 10 лет'); const how = one($('#lph').value); if(!wide()) closeSheet(); play('leap', how, null, d); },
