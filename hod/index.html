@@ -204,7 +204,7 @@ body.blank #toast,#app:has(#sheet.on)~#toast{bottom:calc(80px + var(--safe))}
 /* Формы, второстепенные действия и досье */
 .row{margin:12px 0}.row.between{justify-content:space-between;flex-wrap:nowrap}.row.between>*{min-width:0}.row.between>button{flex:none}
 .btn,.acts button,.chips button,.x{min-height:44px;display:inline-flex;justify-content:center;align-items:center;padding:10px 14px;background:var(--raise);border:1px solid var(--line2);font-size:14px;border-radius:13px;text-align:center;gap:8px}
-.btn.main{border:0}.btn.ghost{background:transparent}.btn.danger,[data-a=delgame]{color:var(--red)}
+.btn.main{border:0}.btn.ghost{background:transparent}.btn.danger,.x.del,[data-a=delgame]{color:var(--red)}
 .btn.big{padding:14px 17px;min-height:53px;border-radius:16px;width:100%;font-size:16px;box-shadow:0 6px 20px var(--glow),inset 0 1px #fff3}
 .btn.big::after{--glyph:var(--i-arrow);margin-left:5px}
 .x{font-size:13px;padding:8px 11px;min-height:41px}
@@ -2489,15 +2489,26 @@ const SERVICES = [
 function normUrl(u){
   u = String(u || '').trim().replace(/\s+/g, ''); if(!u) return '';
   if(!/^https?:\/\//i.test(u)) u = (/^(localhost|127\.|192\.168\.|10\.)/i.test(u) ? 'http://' : 'https://') + u;
-  u = u.replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/\/(chat\/completions|completions|messages|models|responses)$/i, '').replace(/\/+$/, '');
+  u = u.replace(/[?#].*$/, '').replace(/\/+$/, '').replace(/\/(chat\/completions|completions|messages|models(?:\/[^/]+:\w+)?|responses)$/i, '').replace(/\/+$/, '');
   let h = '', p = ''; try{ const x = new URL(u); h = x.host; p = x.pathname.replace(/\/+$/, ''); }catch(e){ return u; }
   if(/openrouter\.ai$/i.test(h) && !/^\/api/.test(p)) return 'https://openrouter.ai/api/v1';
   if(/generativelanguage\.googleapis\.com$/i.test(h)) return 'https://' + h + '/v1beta/openai';
   return p ? u : u + '/v1';
 }
 const hostOf = u => { try{ return new URL(normUrl(u)).host; }catch(e){ return ''; } };
-const isAnt = c => c.kind === 'anthropic' || (c.kind !== 'openai' && /(^|\.)anthropic\.com$/i.test(hostOf(c.url)));
-const headers = c => Object.assign({'Content-Type':'application/json'}, isAnt(c) ? {'x-api-key':c.key || '', 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'} : c.key ? {Authorization:'Bearer ' + c.key.trim()} : {});
+/* Форматы запросов: как именно сервис ждёт вопрос и отдаёт ответ */
+const FORMATS = [
+  ['', 'Определить по адресу', 'Советую начать с него. Игра сама берёт Anthropic для anthropic.com и OpenAI Chat для всех остальных.'],
+  ['openai', 'OpenAI Chat', 'Самый распространённый: его понимают OpenRouter, DeepSeek, LM Studio и почти все посредники. Если сомневаешься, бери его.'],
+  ['responses', 'OpenAI Responses', 'Новый формат OpenAI. Бери, если сервис пишет, что модель не работает через Chat. У посредников встречается реже.'],
+  ['anthropic', 'Anthropic', 'Родной формат Claude. Повторяющаяся часть запроса берётся из кэша, при частых ходах это дешевле. Настройка размышлений здесь не действует.'],
+  ['gemini', 'Google Gemini', 'Родной формат Google: для ключа Google AI Studio и посредников, которые принимают только его.']];
+const fmtOf = c => FORMATS.some(f => f[0] && f[0] === c.kind) ? c.kind : /(^|\.)anthropic\.com$/i.test(hostOf(c.url)) ? 'anthropic' : 'openai';
+const fmtName = k => FORMATS.find(f => f[0] === k)[1];
+/* У Google свой путь: совместимый с OpenAI хвост ему не нужен */
+const baseOf = c => { const u = normUrl(c.url); return fmtOf(c) === 'gemini' ? u.replace(/\/openai$/i, '').replace(/\/v1(?:beta)?$/i, '') + '/v1beta' : u; };
+const isAnt = c => fmtOf(c) === 'anthropic';
+const headers = c => Object.assign({'Content-Type':'application/json'}, fmtOf(c) === 'gemini' ? c.key ? {'x-goog-api-key':c.key.trim()} : {} : isAnt(c) ? {'x-api-key':c.key || '', 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'} : c.key ? {Authorization:'Bearer ' + c.key.trim()} : {});
 /* Сервис иногда повторяет ключ в тексте ошибки, а ошибки уходят в файл игры */
 const hideKey = (t, k) => { t = String(t || ''); if(k && String(k).trim().length > 5) t = t.split(String(k).trim()).join('[ключ]'); return t.replace(/(?<![A-Za-z0-9])(?:sk|pk|rk|gsk|xai|key|AIza)[-_][A-Za-z0-9*_-]{10,}|(?<![A-Za-z0-9])AIza[A-Za-z0-9_-]{20,}/g, '[ключ]'); };
 class ApiError extends Error { constructor(status, body, net){ super(humanErr(status, body, net)); this.status = status; this.body = String(body || '').slice(0, 600); this.net = !!net; this.again = net || status === 408 || status === 409 || status === 425 || status === 429 || status >= 500 || (status === 400 && /provider returned|degraded|overload|upstream|temporar/i.test(this.body)) || status === 406; } }
@@ -2518,26 +2529,30 @@ function humanErr(s, body, net){
 const EPH = {type:'ephemeral'}, antSys = (sys, msgs) => { if(!sys) return []; const k = sys.lastIndexOf('\n\nЛЕТОПИСЬ (что было раньше'); return msgs.length < 2 ? [{type:'text', text:sys}] : (k > 0 ? [sys.slice(0, k), sys.slice(k)] : [sys]).map(text => ({type:'text', text, cache_control:EPH})); };
 const antMsgs = L => { const i = L.map(m => m.role).lastIndexOf('assistant', L.length - 2); return L.map((m, j) => j === i ? {role:m.role, content:[{type:'text', text:m.content, cache_control:EPH}]} : m); };
 async function callOnce(c, sys, msgs, o){
-  const ant = isAnt(c), base = normUrl(c.url), drop = c.drop || (c.drop = {}); let body;
+  const fmt = fmtOf(c), ant = fmt === 'anthropic', resp = fmt === 'responses', gem = fmt === 'gemini', base = baseOf(c), drop = c.drop || (c.drop = {}); let body;
   if(ant){ body = {model:c.model, max_tokens:o.max || 16000, system:antSys(sys, msgs), messages:antMsgs(msgs), stream:!drop.stream}; }
+  else if(resp){ body = {model:c.model, input:msgs.map(m => ({role:m.role, content:m.content})), stream:!drop.stream}; if(sys) body.instructions = sys; if(!drop.store) body.store = false; }
+  else if(gem){ body = {contents:msgs.map(m => ({role:m.role === 'assistant' ? 'model' : 'user', parts:[{text:m.content}]})), generationConfig:{}}; if(sys) body.systemInstruction = {parts:[{text:sys}]}; }
   else { /* Claude через OpenRouter кэширует только по тем же меткам, что и Anthropic */
     const mark = !drop.cache && msgs.length > 1 && /(^|\.)openrouter\.ai$/i.test(hostOf(c.url)) && /^~?anthropic\//i.test(c.model);
     body = {model:c.model, messages:(sys ? [{role:'system', content:mark ? antSys(sys, msgs) : sys}] : []).concat(mark ? antMsgs(msgs) : msgs), stream:!drop.stream}; }
-  const heat = o.temp !== '' && o.temp != null ? o.temp : c.temp; if(heat !== '' && heat != null && !drop.temp) body.temperature = +heat;
-  if(o.effort && !drop.effort && !ant) body.reasoning_effort = o.effort;
-  if(o.max && !ant && !drop.max) body.max_tokens = o.max; if(!ant && body.stream && !drop.usage) body.stream_options = {include_usage:true};
+  const heat = o.temp !== '' && o.temp != null ? o.temp : c.temp; const opt = gem ? body.generationConfig : body; if(heat !== '' && heat != null && !drop.temp) opt.temperature = +heat;
+  if(o.effort && !drop.effort && !ant){ if(gem) opt.thinkingConfig = {thinkingLevel:o.effort}; else if(resp) body.reasoning = {effort:o.effort}; else body.reasoning_effort = o.effort; }
+  if(o.max && !ant && !drop.max) opt[gem ? 'maxOutputTokens' : resp ? 'max_output_tokens' : 'max_tokens'] = o.max; if(fmt === 'openai' && body.stream && !drop.usage) body.stream_options = {include_usage:true};
+  const flow = !drop.stream, has = {usage:'stream_options' in body, store:'store' in body, cache:fmt === 'openai' && Array.isArray(body.messages[0].content), temp:'temperature' in opt, effort:!!(body.reasoning_effort || body.reasoning || opt.thinkingConfig), max:!ant && !!o.max && !drop.max, stream:flow};
+  const path = gem ? '/models/' + encodeURIComponent(c.model.replace(/^models\//, '')) + (flow ? ':streamGenerateContent?alt=sse' : ':generateContent') : ant ? '/messages' : resp ? '/responses' : '/chat/completions';
   if(o.count) o.count();
   const ctl = new AbortController(); let idle = 0, dead = false; const tick = () => { clearTimeout(idle); idle = setTimeout(() => { dead = true; ctl.abort(); }, 240000); }; const stop = () => ctl.abort(); if(o.signal){ if(o.signal.aborted) ctl.abort(); o.signal.addEventListener('abort', stop); } tick();
   let out = '', usage = {}, fin = '', cut = false, over = false;
   try{
-    let r; try{ r = await fetch(base + (ant ? '/messages' : '/chat/completions'), {method:'POST', headers:headers(c), body:JSON.stringify(body), signal:ctl.signal}); }
+    let r; try{ r = await fetch(base + path, {method:'POST', headers:headers(c), body:JSON.stringify(body), signal:ctl.signal}); }
     catch(e){ if(o.signal && o.signal.aborted) throw e; throw new ApiError(0, dead ? 'нет ответа 4 минуты' : '', true); }
     if(!r.ok){
       let t = ''; try{ t = await r.text(); }catch(e){}
       if(r.status === 400 || r.status === 422){
-        let bad = [['usage', /stream_options|include_usage/i, 'stream_options' in body], ['cache', /cache_control/i, !ant && Array.isArray(body.messages[0].content)], ['temp', /temperature/i, 'temperature' in body], ['effort', /reasoning|effort|thinking/i, 'reasoning_effort' in body], ['max', /max_tokens/i, 'max_tokens' in body && !ant], ['stream', /\bstream/i, body.stream]].find(x => x[2] && x[1].test(t));
+        let bad = [['usage', /stream_options|include_usage/i], ['store', /\bstore\b/i], ['cache', /cache_control/i], ['temp', /temperature/i], ['effort', /reasoning|effort|thinking/i], ['max', /max_(?:output_)?tokens|maxOutputTokens/i], ['stream', /\bstream/i]].find(x => has[x[0]] && x[1].test(t));
         /* Агрегаторы часто не объясняют отказ: тогда по очереди снимаем то, что могло не понравиться */
-        const blind = !bad && /rejected|bad.?request|invalid|unsupported|not support/i.test(t) && [['usage', 'stream_options' in body], ['effort', 'reasoning_effort' in body], ['temp', 'temperature' in body]].find(x => x[1]);
+        const blind = !bad && /rejected|bad.?request|invalid|unsupported|not support/i.test(t) && !/api.?key/i.test(t) && ['usage', 'store', 'effort', 'temp'].filter(x => has[x]).map(x => [x])[0];
         if(blind) bad = [blind[0]];
         if(bad){ drop[bad[0]] = true; clearTimeout(idle); try{ return await callOnce(c, sys, msgs, o); }catch(e){ if(blind) delete drop[bad[0]]; throw e; } }
       }
@@ -2545,12 +2560,25 @@ async function callOnce(c, sys, msgs, o){
     }
     const take = j => {
       if(j.error) throw new ApiError(j.error.code && +j.error.code || 500, hideKey(JSON.stringify(j), c.key));
+      if(resp){
+        if(j.type === 'error') throw new ApiError(500, hideKey(JSON.stringify({error:{message:j.message || j.code || ''}}), c.key));
+        if(j.type === 'response.output_text.delta'){ out += j.delta || ''; return; } if(/^response\.reasoning/.test(j.type || '') && o.onThink) o.onThink(); if(j.type === 'response.refusal.delta') fin = 'refusal';
+        const R = j.response || (j.output ? j : null); if(!R) return; if(R.status === 'failed') throw new ApiError(500, hideKey(JSON.stringify({error:R.error || {message:'сбой модели'}}), c.key));
+        if(!/^(completed|incomplete)$/.test(R.status || '')) return; over = true; const P = (R.output || []).filter(x => x.type === 'message').flatMap(x => x.content || []); if(!out) out = P.map(x => x.type === 'output_text' ? x.text || '' : '').join(''); if(P.some(x => x.type === 'refusal')) fin = 'refusal';
+        if(R.status === 'incomplete') fin = /filter/.test((R.incomplete_details || {}).reason || '') ? 'content_filter' : 'length'; else if(!fin) fin = 'stop';
+        const U = R.usage; if(U) usage = {in:U.input_tokens || 0, out:U.output_tokens || 0, cached:(U.input_tokens_details || {}).cached_tokens || 0, cost:U.cost != null && !isNaN(+U.cost) ? +U.cost : null}; return;
+      }
+      if(gem){
+        const d = (j.candidates || [])[0], U = j.usageMetadata, block = (j.promptFeedback || {}).blockReason; for(const x of d && d.content && d.content.parts || []) if(x.thought){ if(o.onThink) o.onThink(); } else if(x.text) out += x.text;
+        const f = block || d && d.finishReason; if(f) fin = f === 'STOP' ? 'stop' : f === 'MAX_TOKENS' ? 'length' : block || /SAFETY|PROHIBITED|BLOCKLIST|RECITATION|SPII/.test(f) ? 'content_filter' : f;
+        if(U) usage = {in:U.promptTokenCount || 0, out:(U.candidatesTokenCount || 0) + (U.thoughtsTokenCount || 0), cached:U.cachedContentTokenCount || 0, cost:null}; return;
+      }
       if(ant || j.type){ if(j.type === 'content_block_delta' && j.delta){ if(j.delta.text) out += j.delta.text; } if(j.message && j.message.usage) Object.assign(usage, {in:(j.message.usage.input_tokens || 0) + (j.message.usage.cache_read_input_tokens || 0) + (j.message.usage.cache_creation_input_tokens || 0), cached:j.message.usage.cache_read_input_tokens || 0}); if(j.usage && j.usage.output_tokens) usage.out = j.usage.output_tokens; if(j.delta && j.delta.stop_reason) fin = j.delta.stop_reason; if(Array.isArray(j.content)) out += j.content.map(x => x.text || '').join(''); if(j.stop_reason) fin = j.stop_reason; if(j.usage && j.usage.input_tokens && !usage.in) usage.in = j.usage.input_tokens + (j.usage.cache_read_input_tokens || 0); if(ant) return; }
       const ch = j.choices && j.choices[0]; if(ch){ const d = ch.delta || ch.message || {}; let t = d.content; if(Array.isArray(t)) t = t.map(x => x.text || '').join(''); if(t) out += t; else if((d.reasoning_content || d.reasoning) && o.onThink) o.onThink(); if(ch.finish_reason) fin = ch.finish_reason; }
       if(j.usage && j.usage.prompt_tokens) usage = {in:j.usage.prompt_tokens, out:j.usage.completion_tokens || 0, cached:(j.usage.prompt_tokens_details && j.usage.prompt_tokens_details.cached_tokens) || j.usage.prompt_cache_hit_tokens || 0, cost:j.usage.cost_usd != null ? +j.usage.cost_usd : j.usage.cost != null && !isNaN(+j.usage.cost) ? +j.usage.cost : null};
     };
     const ct = (r.headers.get('content-type') || '').toLowerCase();
-    if(!body.stream || !r.body || ct.includes('application/json')){ const t = await r.text(); let j; try{ j = JSON.parse(t); }catch(e){ throw new ApiError(500, hideKey(t, c.key)); } take(j); if(o.onText) o.onText(out); }
+    if(!flow || !r.body || ct.includes('application/json')){ const t = await r.text(); let j; try{ j = JSON.parse(t); }catch(e){ throw new ApiError(500, hideKey(t, c.key)); } take(j); if(o.onText) o.onText(out); }
     else {
       const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
       const line = l => { l = l.trim(); if(!l.startsWith('data:')) return; const d = l.slice(5).trim(); if(d === '[DONE]' || /"message_stop"/.test(d)) over = true; if(!d || d === '[DONE]') return; let j; try{ j = JSON.parse(d); }catch(e){ return; } const was = out.length; take(j); if(out.length !== was && o.onText) o.onText(out); };
@@ -2571,17 +2599,17 @@ async function call(c, sys, msgs, o){
   } throw last;
 }
 async function listModels(c){
-  let r; try{ r = await fetch(normUrl(c.url) + '/models', {headers:headers(c)}); }catch(e){ throw new ApiError(0, '', true); }
+  let r; try{ r = await fetch(baseOf(c) + '/models' + (fmtOf(c) === 'gemini' ? '?pageSize=1000' : ''), {headers:headers(c)}); }catch(e){ throw new ApiError(0, '', true); }
   if(!r.ok){ let t = ''; try{ t = await r.text(); }catch(e){} throw new ApiError(r.status, hideKey(t, c.key)); }
   const j = await r.json(); let a = Array.isArray(j) ? j : j.data || j.models || [];
   /* Картинки, звук и поиск ведущими быть не могут; цены запоминаем, чтобы показать стоимость хода */
-  a = a.filter(x => typeof x === 'string' || !x.model_type || x.model_type === 'chat'); c.meta = {};
+  a = a.filter(x => typeof x === 'string' || (!x.model_type || x.model_type === 'chat') && (!x.supportedGenerationMethods || x.supportedGenerationMethods.includes('generateContent'))); c.meta = {};
   for(const x of a){ const p = x && x.pricing; if(!p) continue; const v = p.input != null ? [+p.input, +p.output] : p.prompt != null ? [+p.prompt * 1e6, +p.completion * 1e6] : null; if(v && !v.some(isNaN) && v[0] >= 0) c.meta[String(x.id).replace(/^models\//, '')] = v; }
   return a.map(x => typeof x === 'string' ? x : x.id || x.name || '').map(x => x.replace(/^models\//, '')).filter(Boolean).sort((x, y) => x.localeCompare(y));
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.19';
+const VERSION = '2.20';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
@@ -3204,14 +3232,17 @@ function helloHtml(){
   ${S.conns.length ? `<button class="btn main big" data-a="new">Новая игра</button>${S.games.length ? `<h3 style="font:600 19px var(--book);margin:30px 0 4px">Продолжить</h3>${gamesHtml()}` : ''}<div class="row"><button class="btn ghost" data-a="import">Открыть игру из файла</button><button class="btn ghost" data-a="conns">Подключения</button></div>` : connForm(newConn())}</div>`;
 }
 const newConn = () => ({id:'', name:'', url:'', key:'', temp:'', kind:'', model:''});
+const kindHint = c => FORMATS.find(f => f[0] === (c.kind || ''))[2] + (!c.kind && one(c.url) ? ' Сейчас это ' + fmtName(fmtOf(c)) + '.' : '');
 function connForm(c){
   ui.conn = c; return `<div class="form" id="cform"><label class="f"><span>Сервис</span><select data-c="svc">${SERVICES.map((s, i) => `<option value="${i}"${(c.url ? normUrl(s[1]) === normUrl(c.url) && s[1] : i === 0) ? ' selected' : ''}>${esc(s[0])}</option>`).join('')}</select><small id="svchint">${(SERVICES.find(s => s[1] && c.url && normUrl(s[1]) === normUrl(c.url)) || SERVICES[0])[2]}</small></label>
   <label class="f"><span>Адрес API</span><input data-c="url" value="${esc(c.url)}" placeholder="https://…/v1" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+  <label class="f"><span>Формат запросов</span><select data-c="kind">${FORMATS.map(f => `<option value="${f[0]}"${(c.kind || '') === f[0] ? ' selected' : ''}>${f[1]}</option>`).join('')}</select><small id="kindhint">${esc(kindHint(c))}</small></label>
+  <details class="fold"><summary>Чем отличаются форматы</summary><div>${FORMATS.slice(1).map(f => `<p class="small"><b>${f[1]}.</b> ${esc(f[2])}</p>`).join('')}<p class="dim small">Формат зависит от сервиса, а не от модели. Неподходящий не навредит: сервис просто ответит ошибкой.</p></div></details>
   <label class="f"><span>Ключ</span><input data-c="key" type="password" value="${esc(c.key)}" placeholder="Хранится только в этом браузере" autocomplete="off" spellcheck="false"></label>
   <label class="f"><span>Модель</span><input data-c="model" value="${esc(c.model || '')}" placeholder="Точное название" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
   <div class="row"><button class="btn" data-a="clist">Показать модели сервиса</button></div><div id="clistbox"></div>
-  <details class="fold"><summary>Дополнительно</summary><div><label class="f"><span>Температура</span><input data-c="temp" inputmode="decimal" value="${esc(c.temp)}" placeholder="Как решит модель"><small>Выше — смелее, ниже — ровнее. Если модель её не принимает, игра уберёт настройку сама.</small></label><label class="f"><span>Формат запросов</span><select data-c="kind"><option value="">Определить по адресу</option><option value="openai"${c.kind === 'openai' ? ' selected' : ''}>OpenAI (почти все сервисы)</option><option value="anthropic"${c.kind === 'anthropic' ? ' selected' : ''}>Anthropic</option></select></label></div></details>
-  <p class="dim" id="cstate" role="status"></p><button class="btn main big" data-a="csave">Проверить и сохранить</button></div>`;
+  <details class="fold"><summary>Дополнительно</summary><div><label class="f"><span>Температура</span><input data-c="temp" inputmode="decimal" value="${esc(c.temp)}" placeholder="Как решит модель"><small>Выше — смелее, ниже — ровнее. Если модель её не принимает, игра уберёт настройку сама.</small></label></div></details>
+  <p class="dim" id="cstate" role="status"></p><button class="btn main big" data-a="csave">Проверить и сохранить</button>${c.id ? '<div class="row"><button class="btn" data-a="cforce">Сохранить без проверки</button></div>' : ''}</div>`;
 }
 const SEEDS = [['Высокое фэнтези', 'Яркое высокое фэнтези: магия повсюду, много народов живут вперемешку, огромные прекрасные города, по-настоящему сильные маги и воины.'], ['Мурим', 'Мир боевых искусств: секты и кланы, внутренняя сила, честь и долги, странствующие мастера, старые обиды и чайные у дорог.'], ['Городская мистика', 'Современный город, где среди обычных людей живут духи, колдуны и те, о ком не говорят вслух. Быт и чудо рядом.'], ['Дальний космос', 'Заселённый космос: станции-города, вольные торговцы, древние чужие следы, экипажи, которым нужны деньги и дом.'], ['Море и острова', 'Мир без материков: сотни островов, живое море, корабли с характером, порты, где у каждого своя вера и своя цена.'], ['Тихая жизнь', 'Небольшое место, где все друг друга знают. Ремесло, соседи, праздники, старые тайны и неторопливые перемены.']];
 const HSEEDS = [['Бог под видом путника', 'Почти всесильное существо, которое ходит среди людей под видом обычного путника. О его силе не знают, и он не спешит рассказывать.'], ['Прославленный мастер', 'Один из сильнейших в своём деле. Имя его знают многие, лицо — единицы.'], ['Чужак', 'Пришёл издалека, здесь никого и ничего не знает. Умеет кое-что, чего местные не видели.'], ['Местный', 'Вырос здесь, все его знают. Есть дом, дело, родня и пара старых долгов.']];
@@ -3242,7 +3273,7 @@ function renderSheet(soft){
   if(!ui.open && !wide()) return; const b = $('#sbody'); if(soft && (b.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || [...b.querySelectorAll('[data-h],[data-c],#rtext,#mkn,#lpt,#lph')].some(e => e.defaultValue != null && e.value !== e.defaultValue))) return;
   const top = b.scrollTop, opened = [...b.querySelectorAll('details[open][data-k]')].map(d => d.dataset.k);
   $('#shead h2').textContent = {conns:'Подключения', conn:'Подключение', pick:'Выбор модели', lore:'Энциклопедия', edit:'Правка мира'}[ui.view] || TABS[ui.tab]; for(const x of document.querySelectorAll('#tabs button')) x.setAttribute('aria-selected', (ui.open || wide()) && x.dataset.t === ui.tab);
-  b.innerHTML = ui.view === 'conns' ? connsHtml() : ui.view === 'conn' ? connForm(ui.conn) + (ui.conn.id ? '<div class="row"><button class="btn danger" data-a="cdel">Удалить подключение</button></div>' : '') : ui.view === 'pick' ? pickHtml() : ui.view === 'lore' ? loreHtml() : !G ? '' : ui.view === 'edit' ? editHtml() : {people:peopleHtml, log:logHtml, hero:heroHtml, world:worldHtml, more:moreHtml}[ui.tab]();
+  b.innerHTML = ui.view === 'conns' ? connsHtml() : ui.view === 'conn' ? connForm(ui.conn) + (ui.conn.id ? '<div class="row"><button class="btn" data-a="vback">Назад</button><button class="btn danger" data-a="cdel" data-id="' + esc(ui.conn.id) + '">Удалить подключение</button></div>' : '') : ui.view === 'pick' ? pickHtml() : ui.view === 'lore' ? loreHtml() : !G ? '' : ui.view === 'edit' ? editHtml() : {people:peopleHtml, log:logHtml, hero:heroHtml, world:worldHtml, more:moreHtml}[ui.tab]();
   for(const k of opened){ const d = b.querySelector(`details[data-k="${CSS.escape(k)}"]`); if(d) d.open = true; } if(soft) b.scrollTop = top;
 }
 const peekSw = () => `<label class="sw"><input type="checkbox" data-s="peek"${S.peek ? ' checked' : ''}><span>Показывать скрытое<small>Чужие желания, планы и тайны. Тогда по кнопке «Править» откроются и они.</small></span></label>`;
@@ -3360,7 +3391,7 @@ function moreHtml(){
   <details class="fold" data-k="m4" open><summary>Игры</summary><div><label class="f"><span>Название этой игры</span><input data-g="name" value="${esc(g.name)}"></label><div class="row"><button class="btn main" data-a="export">Сохранить эту игру в файл</button><button class="btn" data-a="new">Новая игра</button><button class="btn" data-a="import">Открыть из файла</button></div><p class="dim small">В файле вся игра и сведения для разбора ошибок. Ключей в нём нет.</p>${gamesHtml()}</div></details>
   <details class="fold" data-k="m5"><summary>Расход</summary><div>${l ? `<p>Последний запрос: ${l.real ? '' : 'примерно '}${fmtN(l.in)} токенов${l.cached ? ', из них ' + fmtN(l.cached) + ' из кэша' : ''}. Ответ: ${fmtN(l.out)}.</p>${l.real && l.own && l.in > l.own * 1.5 ? `<p class="dim small">Сама игра отправила около ${fmtN(l.own)}. Больше выходит из-за того, как считает сервис: некоторые прибавляют к запросу кэш.</p>` : ''}` : ''}${l && l.cost != null ? `<p>Он стоил ${usd(l.cost)}. За всю игру: <b>${usd(g.stat.cost)}</b>${sceneTurns(g).length ? ', в среднем ' + usd(g.stat.cost / sceneTurns(g).length) + ' за ход' : ''}.</p>` : ''}<p>За игру: запросов ${g.stat.req}, отправлено ${fmtN(g.stat.tin)} токенов, получено ${fmtN(g.stat.tout)}.</p></div></details><p class="dim small" style="margin-top:18px">Своим ходом, версия ${VERSION}</p>`;
 }
-function connsHtml(){ return `${S.conns.map(c => `<div class="game"><button data-a="cedit" data-id="${c.id}"><b>${esc(c.name)}</b><span class="dim small">${esc(hostOf(c.url))}</span></button></div>`).join('') || '<p class="dim">Подключений нет.</p>'}<div class="row"><button class="btn main" data-a="cnew">Добавить подключение</button><button class="btn" data-a="vback">Готово</button></div>`; }
+function connsHtml(){ return `${S.conns.map(c => `<div class="game"><button data-a="cedit" data-id="${c.id}"><b>${esc(c.name)}</b><span class="dim small">${esc(hostOf(c.url))}, формат ${esc(fmtName(fmtOf(c)))}${G && G.model && G.model.c === c.id ? '. Ведёт эту игру' : ''}</span></button><button class="x" data-a="cedit" data-id="${c.id}">Изменить</button><button class="x del" data-a="cdel" data-id="${c.id}">Удалить</button></div>`).join('') || '<p class="dim">Подключений нет.</p>'}<div class="row"><button class="btn main" data-a="cnew">Добавить подключение</button><button class="btn" data-a="vback">Готово</button></div>`; }
 function pickHtml(){
   const p = ui.pick, c = conn(p.c); return `${S.conns.length > 1 ? `<label class="f"><span>Подключение</span><select data-k2="pc">${S.conns.map(x => opt(x.id, p.c, esc(x.name))).join('')}</select></label>` : ''}<label class="f"><span>Название модели</span><input id="pq" value="${esc(p.q)}" placeholder="Начни писать название" autocapitalize="off" autocomplete="off" spellcheck="false"></label><div id="plist">${pickList()}</div><div class="row"><button class="btn" data-a="vback">Назад</button><button class="btn" data-a="cnew">Другое подключение</button></div>`;
 }
@@ -3409,13 +3440,14 @@ const ACT = {
   stopworld(){ if(ctl) ctl.abort(); }, begin(){ play('start', ''); }, reworld(){ const g = G; flush(); ui.form = Object.assign({}, g.src, {model:g.model, old:g.id, box:{src:{world:''}, lore:g.lore, w:newWorld(), turns:[]}}); G = null; S.cur = ''; ACT.create(); }, editworld(){ document.body.classList.remove('blank'); openSheet('world'); },
   open(b){ openGame(b.dataset.id); }, async delgame(b){ const id = b.dataset.id, g = S.games.find(x => x.id === id); if(!confirm('Удалить игру «' + (g ? g.name : '') + '»? Вернуть её будет нельзя.')) return; S.games = S.games.filter(x => x.id !== id); await store.del('g.' + id); await dropMarks(id); if(G && G.id === id){ if(busy && ctl) ctl.abort(); stopStep(); live = null; G = null; S.cur = ''; closeSheet(); } await store.set('settings', S); renderAll(); renderSheet(); },
   export(){ download(G.name.replace(/[^A-Za-zА-Яа-яЁё0-9 _-]/g, '').trim().slice(0, 40) + ' - игра.json', exportGame(G)); toast('Файл сохранён в загрузки'); }, book(){ download(G.name.replace(/[^A-Za-zА-Яа-яЁё0-9 _-]/g, '').trim().slice(0, 40) + '.txt', bookText(G), 'text/plain;charset=utf-8'); }, import(){ $('#file').click(); },
-  conns(){ ui.pick = null; showView('conns'); }, cnew(){ ui.conn = newConn(); showView('conn'); }, cedit(b){ ui.conn = Object.assign(newConn(), conn(b.dataset.id)); ui.conn.model = ((G && G.model && G.model.c === ui.conn.id ? G.model : S.recent.find(r => r.c === ui.conn.id)) || {}).m || ''; showView('conn'); }, vback(){ leaveView(); },
-  cdel(){ if(!confirm('Удалить подключение и его ключ?')) return; S.conns = S.conns.filter(c => c.id !== ui.conn.id); S.recent = S.recent.filter(r => r.c !== ui.conn.id); if(S.fb && S.fb.c === ui.conn.id) S.fb = null; if(S.last && S.last.c === ui.conn.id) S.last = S.recent[0] || null; save(); ui.view = 'conns'; renderSheet(); },
+  conns(){ ui.pick = null; showView('conns'); }, cnew(){ ui.conn = newConn(); showView('conn'); }, cedit(b){ ui.conn = Object.assign(newConn(), conn(b.dataset.id)); ui.conn.model = ((G && G.model && G.model.c === ui.conn.id ? G.model : S.recent.find(r => r.c === ui.conn.id)) || {}).m || ''; showView('conn'); ui.back = 'conns'; }, vback(){ leaveView(); },
+  cdel(b){ const id = b.dataset.id, c = conn(id); if(!c || !confirm('Удалить подключение «' + c.name + '» и его ключ?' + (G && G.model && G.model.c === id ? ' Оно ведёт эту игру: дальше её поведёт последняя модель из других подключений, а если их нет, модель нужно будет выбрать.' : ''))) return; const lost = r => !!r && r.c === id; S.conns = S.conns.filter(x => x.id !== id); S.recent = S.recent.filter(r => !lost(r)); if(lost(S.fb)) S.fb = null; if(lost(S.last)) S.last = S.recent[0] || null;
+    if(G){ if(lost(G.model)) G.model = S.last; if(lost(G.opt.bg)) G.opt.bg = null; } if(ui.form && lost(ui.form.model)) ui.form.model = S.last; save(); ui.back = ''; ui.view = 'conns'; renderSheet(); toast('Подключение удалено'); },
   async clist(b){ const c = readConn(); if(!c.url) return cstate('Сначала впиши адрес API.'); b.disabled = true; cstate('Загружаю список моделей…'); try{ ui.conn.list = await listModels(c); ui.conn.meta = c.meta; cstate(''); drawCList(); }catch(e){ cstate('Список получить не вышло. ' + e.message + ' Название модели можно вписать самому.'); } b.disabled = false; },
   cpick(b){ $('[data-c=model]').value = b.dataset.m; $('#clistbox').innerHTML = ''; cstate('Выбрана модель ' + b.dataset.m); },
   async csave(b){ const c = readConn(), m = c.model.trim(); if(!c.url) return cstate('Впиши адрес API.'); if(!m) return cstate('Впиши название модели или выбери её из списка.'); b.disabled = true; cstate('Проверяю: один короткий запрос…'); const t0 = Date.now();
-    try{ await call(Object.assign({}, c, {drop:{}}), 'Отвечай по-русски.', [{role:'user', content:'Ответь одним словом: готово'}], {tries:0}); toast('Связь есть, ответ за ' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + ' с'); keepConn(c, m); }catch(e){ b.disabled = false; cstate(e.message); if(!$('[data-a=cforce]')) b.insertAdjacentHTML('afterend', '<div class="row"><button class="btn" data-a="cforce">Сохранить без проверки</button></div>'); } },
-  cforce(){ const c = readConn(); keepConn(c, c.model.trim()); },
+    try{ await call(Object.assign({}, c, {drop:{}}), 'Отвечай по-русски.', [{role:'user', content:'Ответь одним словом: готово'}], {tries:0}); toast('Связь есть, ответ за ' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + ' с'); keepConn(c, m); }catch(e){ b.disabled = false; cstate(e.message + (/^(400|404|405|415|422)$/.test(e.status) ? ' Если адрес и модель верны, попробуй другой формат запросов.' : '')); if(!$('[data-a=cforce]')) b.insertAdjacentHTML('afterend', '<div class="row"><button class="btn" data-a="cforce">Сохранить без проверки</button></div>'); } },
+  cforce(){ const c = readConn(); if(!c.url) return cstate('Впиши адрес API.'); keepConn(c, c.model.trim()); },
   pick(b){ startPick(b.dataset.slot); }, pickm(b){ setModel(b.dataset.m); }, nofb(){ S.fb = null; save(); renderSheet(); }, nobg(){ G.opt.bg = null; save(); renderSheet(); }, model(){ startPick('game'); }, notes(){ openSheet('world'); },
   older(){ const r = $('#read'), h = r.scrollHeight; ui.more += SHOW; renderAll(); r.scrollTop += r.scrollHeight - h; }, flush(){ if(live){ live.shown = 1e9; tick(); } },
   sel(b){ if(getSelection().toString()) return; const id = b.dataset.id, was = ui.sel; ui.sel = was === id ? '' : id; if(ui.sel !== ui.why) ui.why = ''; for(const x of [was, id]){ const t = G.turns.find(y => y.id === x); if(t) renderTurn(t); } },
@@ -3460,9 +3492,9 @@ function keepConn(c, m){ const url = normUrl(c.url), svc = SERVICES.find(s => s[
   if(m){ const ref = {c:keep.id, m}; S.last = ref; S.recent = [ref].concat(S.recent.filter(r => !(r.c === ref.c && r.m === m))).slice(0, 8); if(ui.form) ui.form.model = ref; else if(G && (!G.model || (ui.pick && ui.pick.slot === 'game') || i >= 0 && G.model.c === keep.id)) G.model = ref; } save(); if(first && !G){ ui.view = ''; ui.form = freshForm(); closeSheet(); renderAll(); $('#read').scrollTop = 0; } else leaveView(); }
 
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if(b && ACT[b.dataset.a]){ e.stopPropagation(); if(G && /^(?:again|regen|cont|back|alt|altback|takeback|leapgo|leapyes|markgo)$/.test(b.dataset.a) && stale()) return; ACT[b.dataset.a](b); return; } const t = e.target.closest('#tabs button'); if(t){ if(ui.open && ui.tab === t.dataset.t && !ui.view && !wide()) closeSheet(); else { doneName(); ui.heroEdit = false; ui.per = ''; openSheet(t.dataset.t); } } });
-document.addEventListener('input', e => { const el = e.target, d = el.dataset; if(el.id === 'inp'){ if(ui.leap){ ui.leap = null; $('#ask').innerHTML = ''; } grow(); barUi(); draft(); return; } if(el.id === 'pq'){ ui.pick.q = el.value; $('#plist').innerHTML = pickList(); return; } if(el.id === 'lq'){ ui.lq = el.value; ui.ln = 40; $('#llist').innerHTML = artList(loreHost()); return; } if(el.id === 'lname' || el.id === 'ltext'){ ui.loreAdd[el.id.slice(1)] = el.value; return; } if(el.id === 'atext'){ ui.artEdit = el.value; return; } if(d.n && ui.form) ui.form[d.n] = el.value; if(d.c === 'model' && ui.conn && ui.conn.list) drawCList();
+document.addEventListener('input', e => { const el = e.target, d = el.dataset; if(el.id === 'inp'){ if(ui.leap){ ui.leap = null; $('#ask').innerHTML = ''; } grow(); barUi(); draft(); return; } if(el.id === 'pq'){ ui.pick.q = el.value; $('#plist').innerHTML = pickList(); return; } if(el.id === 'lq'){ ui.lq = el.value; ui.ln = 40; $('#llist').innerHTML = artList(loreHost()); return; } if(el.id === 'lname' || el.id === 'ltext'){ ui.loreAdd[el.id.slice(1)] = el.value; return; } if(el.id === 'atext'){ ui.artEdit = el.value; return; } if(d.n && ui.form) ui.form[d.n] = el.value; if(d.c === 'model' && ui.conn && ui.conn.list) drawCList(); if(d.c === 'url' || d.c === 'kind') $('#kindhint').textContent = kindHint({url:$('[data-c=url]').value, kind:$('[data-c=kind]').value});
   if(!G) return; if(d.w){ const was = G.w[d.w]; for(const w of worldsOf(G)) if(w[d.w] === was) w[d.w] = el.value; lightUi(); } else if(d.src) G.src[d.src] = el.value; else if(d.g){ G[d.g] = el.value || 'Игра'; } else if(d.p){ const p = G.w.people.find(x => x.id === d.p); if(p && !(d.f === 'name' && !one(el.value))){ const was = p[d.f], v = el.type === 'number' ? clamp(+el.value || 0, -100, 100) : el.value; if(d.f !== 'name') eachMan(d.p, q => { if(q[d.f] === was){ q[d.f] = v; ownIt(q, d.f); } }); p[d.f] = v; } } else return; save(); });
-document.addEventListener('change', e => { const el = e.target, d = el.dataset; if(d.c === 'svc'){ const s = SERVICES[+el.value]; $('[data-c=url]').value = s[1]; $('#svchint').textContent = s[2]; ui.conn.list = null; $('#clistbox').innerHTML = ''; return; } if(d.k2 === 'pc'){ ui.pick.c = el.value; ui.pick.state = ''; renderSheet(); loadList(); return; }
+document.addEventListener('change', e => { const el = e.target, d = el.dataset; if(d.c === 'svc'){ const s = SERVICES[+el.value]; $('[data-c=url]').value = s[1]; $('#svchint').textContent = s[2]; $('#kindhint').textContent = kindHint({url:s[1], kind:$('[data-c=kind]').value}); ui.conn.list = null; $('#clistbox').innerHTML = ''; return; } if(d.k2 === 'pc'){ ui.pick.c = el.value; ui.pick.state = ''; renderSheet(); loadList(); return; }
   if(d.lo){ loreHost().lore[d.lo] = el.value; save(); el.blur(); renderSheet(true); return; }
   if(d.s){ S[d.s] = el.type === 'checkbox' ? el.checked : /^(size|tries)$/.test(d.s) ? +el.value : el.value; lightUi(); save(); if(d.s === 'peek') renderSheet(true) || (() => { el.blur(); renderSheet(true); })(); } if(d.o && G){ G.opt[d.o] = el.type === 'checkbox' ? el.checked : /^(step|win)$/.test(d.o) ? +el.value : el.value; if(d.o === 'temp'){ const c = resolve(G.model); if(c) delete c.drop.temp; } save(); if(d.o === 'look' || d.o === 'temp'){ lightUi(); renderSheet(true) || (() => { el.blur(); renderSheet(true); })(); } } });
 const draft = debounce(() => { if(G){ S.draft = {id:G.id, t:$('#inp').value}; saveSet(); } }, 600);
@@ -3470,7 +3502,7 @@ function boot2(){
   $('#say').addEventListener('submit', e => { e.preventDefault(); if(busy){ if(ctl) ctl.abort(); return; } const i = $('#inp'), v = i.value; i.value = ''; grow(); S.draft = null; if(!wide()) i.blur(); if(ui.leap) hideLeap(); send(v); barUi(); });
   $('#inp').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches){ e.preventDefault(); if(!busy) $('#say').requestSubmit(); } });
   $('#inp').addEventListener('focus', () => { if(!wide()) document.body.classList.add('typing'); }); $('#inp').addEventListener('blur', () => { setTimeout(() => document.body.classList.remove('typing'), 120); });
-  $('#shut').onclick = $('#veil').onclick = () => { if(ui.view) leaveView(); if(ui.open) closeSheet(); if(G && !G.turns.length && !ui.form) renderAll(); }; $('#where').onclick = () => openSheet('world'); document.addEventListener('keydown', e => { if(e.key === 'Escape' && ui.open && (!wide() || ui.form || !G || !G.turns.length)) $('#shut').click(); if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.scene')){ e.preventDefault(); const id = e.target.dataset.id; ACT.sel(e.target); const s = $('#t-' + id + ' .scene'); if(s) s.focus(); } });
+  $('#shut').onclick = $('#veil').onclick = () => { if(ui.view === 'conn') ui.back = ''; if(ui.view) leaveView(); if(ui.open) closeSheet(); if(G && !G.turns.length && !ui.form) renderAll(); }; $('#where').onclick = () => openSheet('world'); document.addEventListener('keydown', e => { if(e.key === 'Escape' && ui.open && (!wide() || ui.form || !G || !G.turns.length)) $('#shut').click(); if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.scene')){ e.preventDefault(); const id = e.target.dataset.id; ACT.sel(e.target); const s = $('#t-' + id + ' .scene'); if(s) s.focus(); } });
   $('#file').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if(!f) return; try{ const g = importGame(await f.text()); await flush(); behind = false; G = g; await saveNow(); S.cur = g.id; await openGame(g.id); toast('Игра открыта'); }catch(err){ toast('Не удалось открыть файл: ' + err.message); } };
   $('#lfile').onchange = async e => { const L = [...e.target.files]; e.target.value = ''; let n = 0; for(const f of L) try{ if(putBook(loreHost(), f.name.replace(/\.[^.]+$/, ''), await readLore(f))) n++; }catch(err){ toast(f.name + ': ' + err.message); } if(n){ ui.loreAdd = null; renderSheet(); toast('Энциклопедия пополнилась'); } };
   addEventListener('resize', debounce(() => { if(!document.body.classList.contains('typing')) pageSize(); renderSheet(true); }, 150)); addEventListener('pagehide', () => { saveAway(); if(G) tellTabs({k:'bye', id:G.id}); }); document.addEventListener('visibilitychange', () => { if(document.hidden) saveAway(); else if(busy) awake(true); });
