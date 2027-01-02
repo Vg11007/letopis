@@ -2227,6 +2227,18 @@ function dossier(w, p, background){
   if(p.mem.length) a.push('помнит о герое: ' + keyMem(p).map(m => (w.t - m.t > DAY ? durRu(w.t - m.t) + ' назад — ' : '') + m.x).join('; ')); const ac = p.dead ? '' : acheLine(w, p); if(ac) a.push(ac + (background ? '' : '. Если в сцене это отпустило, добавь в ИТОГ строку «отпустило: имя — что»')); a.push(...(p.dead ? bondText(w, p).filter(x => /^(хранит|подарок)/.test(x)) : bondText(w, p))); if(p.peril && !p.dead) a.push('в смертельной беде: ' + p.peril.x + (p.peril.known && p.peril.due > w.t ? ', без помощи срок — ' + durRu(p.peril.due - w.t) : '')); if(p.view) a.push('считает героя: ' + p.view); if(p.mood && w.t - p.mood.t < 720) a.push('настроение' + (w.t - p.mood.t >= 60 ? ' (' + durRu(w.t - p.mood.t) + ' назад)' : '') + ': ' + p.mood.x); if(p.knows.length) a.push('знает: ' + p.knows.slice(-6).map(k => k.x).join('; ')); const h = hidden(w, p), hp = h.filter(x => x.plan), hd = h.filter(x => !x.plan); if(hd.length) a.push('без героя за это время: ' + hd.map(x => agoOf(w, x) + x.x).join('; ')); if(hp.length) a.push('без героя пришёл срок задуманного, итог реши по здравому смыслу: ' + hp.map(x => agoOf(w, x) + x.x).join('; '));
   return dot(t) + (a.length ? ' ' + a.map(x => dot(cap(x))).join(' ') : '');
 }
+/* О человеке только говорят, а самого его здесь нет: хватит того, что важно для разговора. Полная карточка вернётся, как только он может войти в сцену */
+function briefCard(w, p){
+  let t = '- ' + p.name + (p.who ? ' — ' + clip(p.who, 160) : ''); const a = [], near = w.people.filter(x => w.here.includes(x.id) && x !== p).map(x => knownAs(w, x));
+  if(p.look) a.push('вид: ' + clip(p.look, 110)); if(p.nature) a.push('характер: ' + clip(p.nature, 130)); const ti = String(p.ties || '').split(/;\s*/).filter(x => { const T = heardIn(x); return near.some(f => f(T)); }); if(ti.length) a.push('связи: ' + clip(ti.slice(-2).join('; '), 260));
+  if(p.want || p.goal) a.push('хочет: ' + clip(p.goal || p.want, 160)); if(p.steps.length){ const s = p.steps[0]; a.push('задумал: ' + (s.due > w.t ? 'через ' + durRu(s.due - w.t) : 'уже пора') + ' — ' + s.x); } if(p.hide) a.push('скрывает: ' + clip(p.hide, 160));
+  a.push(p.met ? 'к герою — ' + attRu(p) : 'с героем не знаком'); if(p.met && !p.named) a.push('герой ещё не слышал этого имени'); if(p.aka.length) a.push('раньше в записях: ' + p.aka.join(', ')); if(p.view) a.push('считает героя: ' + p.view); if(p.mem.length) a.push('помнит о герое: ' + p.mem.slice(-2).map(m => agoOf(w, m) + m.x).join('; '));
+  a.push(...bondText(w, p).filter(x => /обещ/i.test(x))); if(p.peril && !p.dead) a.push('в смертельной беде: ' + p.peril.x); const h = hidden(w, p).slice(-1); if(h.length) a.push((h[0].plan ? 'без героя пришёл срок задуманного, итог реши по здравому смыслу: ' : 'без героя за это время: ') + agoOf(w, h[0]) + h[0].x);
+  return dot(t) + ' ' + a.map(x => dot(cap(x))).join(' ');
+}
+/* Может ли этот человек появиться уже в этом ходу: игрок назвал его не в реплике, а в действии, или сам куда-то идёт, зовёт, открывает дверь */
+const COMING = /(?<![а-яё])(?:иду|ид[её]м|пойд|пош[её]л|подхо|подойд|захо|зайд|вхо|войд|выхо|выйд|прихо|прид|отправ|направл|возвра|верну|еду|едем|поед|при(?:еха|ед)|лет(?:им|ел)|леч?у\s+(?:к|в|на|обрат)|зову|зов[её]м|позв|хову|призыв|призва|взыв|воззва|навещ|навест|посе[тщ]|ищу|поищ|найти|стуч|двер|встре[тч]|жду|дожид|скип|скипн|пропус)/i;
+const actOf = u => String(u || '').replace(/«[^»]*»|"[^"]*"|“[^”]*”|„[^“”]*[“”]/g, ' ');
 function bible(g, bg){
   const w = g.w; let t = 'МИР' + (w.name ? ': ' + w.name : '') + '\n' + (w.essence || 'пока не описан');
   if(w.laws.length) t += '\nКак он устроен:\n' + w.laws.map(x => '- ' + x.x).join('\n');
@@ -2294,7 +2306,8 @@ function nowText(g, query, ripeQ, ooc, away, u){
   t += dayRu(w.t) + ', ' + clock(w.t) + ' (' + PHASE_RU[phaseOf(w.t)] + ')' + (w.weather && (w.wt == null || w.t - w.wt <= DAY) ? ', ' + w.weather : '') + '. Место: ' + (w.place || 'не указано'); const pl = findPlace(w, w.place); if(pl && pl.desc) t += ' — ' + pl.desc; if(pl && pl.marks && pl.marks.length) t += '\nМесто помнит: ' + pl.marks.slice(-5).map(m => (w.t - m.t > DAY ? durRu(w.t - m.t) + ' назад — ' : '') + m.x).join('; ');
   t += '\n\nГЕРОЙ\n' + heroText(w, query);
   t += '\n\nРЯДОМ\n' + ((here.map(p => dossier(w, p)).join('\n') + (w.hereText ? '\n- ещё: ' + w.hereText : '')).trim() || 'никого');
-  if(named.length) t += '\n\nО НИХ РЕЧЬ (их здесь нет)\n' + named.map(p => dossier(w, p) + (p.dead ? ' МЁРТВ.' + (p.unk ? ' Герой и те, кто рядом с ним, об этом ещё не знают: весть дойдёт сама.' : '') : p.place ? ' Сейчас: ' + p.place + '.' : '')).join('\n');
+  const act = heardIn(actOf(u), true), coming = COMING.test(actOf(u));
+  if(named.length) t += '\n\nО НИХ РЕЧЬ (их здесь нет)\n' + named.map(p => (ooc || u == null || coming || g.turns.length - p.seen <= 4 || p.place && inside(stemSet(p.place), stemSet(w.place)) >= .5 && !elsewhere(p.place, w.place) || mentions(w, act, p) ? dossier : briefCard)(w, p) + (p.dead ? ' МЁРТВ.' + (p.unk ? ' Герой и те, кто рядом с ним, об этом ещё не знают: весть дойдёт сама.' : '') : p.place ? ' Сейчас: ' + p.place + '.' : '')).join('\n');
   if(local.length) t += '\n\nГДЕ-ТО ПОБЛИЗОСТИ\n' + local.map(p => '- ' + p.name + (p.who ? ' — ' + p.who : '') + (p.met ? '' : ', с героем не знаком') + (p.goal || p.want ? '. Хочет: ' + dot(p.goal || p.want) : '')).join('\n');
   if(far.length) t += '\n\nДАЛЕКО ОТСЮДА (без своей причины здесь не появятся, новым людям эти имена не давай): ' + far.map(p => p.name + (p.dead ? p.unk ? ' (мёртв, здесь ещё не знают)' : ' (мёртв)' : gone(p) ? ' (обычно здесь, но сейчас: ' + p.place + ')' : p.twin || w.people.some(x => x.twin && x !== p && baseName(x.name) === p.name) ? ' (' + clip(low1(p.who), 50) + ')' : '')).join(', '); const tk = ooc ? '' : takenNames(w, here.concat(named, local, far)); if(tk) t += '\n\nЭТИ ИМЕНА ТОЖЕ ЗАНЯТЫ: ' + tk + '.';
   const ln = w.lines.filter(l => !l.closed && (ooc || (l.own ? asksOf(w, l, query.split('\n')[0]) : touch(l.name + ' ' + l.x)))); if(ln.length) t += '\n\nЛИНИИ, КОТОРЫЕ ИДУТ ЗДЕСЬ\n' + ln.map(l => '- ' + dot(l.name + (l.x ? ': ' + l.x : '')) + (l.next ? ' Если не вмешаться: ' + dot(l.next.replace(/^(без вмешательства|если не вмешаться)[,:]?\s*/i, '')) : '')).join('\n');
@@ -2669,7 +2682,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.24';
+const VERSION = '2.25';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
