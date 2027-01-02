@@ -1301,7 +1301,7 @@ function replaceFact(w, old, neu, tn, only){
   if(best){ if(one(neu)) best[0][best[1]] = {x:one(neu), tn}; else best[0].splice(best[1], 1); return true; } return only ? false : pushFact(w.facts, neu, tn);
 }
 function setLine(w, k, v, tn){
-  const f = fields(v); let [h, tail] = f.list.length ? [f.head, ''] : headTail(v); if(!h) return null;
+  const f = fields(v); let [h, tail] = f.list.length ? [f.head, ''] : headTail(v); if(!h) return null; if(h.length > 120) h = clip(h.split(/[.!?…]\s/)[0], 110);
   let l = w.lines.find(x => x.name.toLowerCase() === h.toLowerCase() || alike(stemSet(x.name), stemSet(h)) >= .6);
   if(!l){ if(k === 'линия закрыта') return null; l = {id:uid(), name:cap(h), x:'', next:'', tn, f0:tn, mv:0}; w.lines.push(l); }
   if(!l.mv || tn > l.tn) l.mv = (l.mv || 0) + 1; const x = f.get('что', 'сейчас') || tail; if(x) l.x = x.slice(0, 400); const nx = f.get('дальше', 'следующий поворот'); if(nx) l.next = nx.slice(0, 300); l.tn = tn; if(k === 'линия закрыта') l.closed = true; return l;
@@ -2518,6 +2518,9 @@ function applyWorld(g, text){
 /* ---------- Разобрать ответ ведущего ---------- */
 const M_SCENE = /\**\[{1,2}\s*СЦЕНА\s*\]{1,2}\**:?/i, M_END = /\**\[{1,2}\s*ИТОГ\s*\]{1,2}\**:?/i, M_PLAN = /\**\[{1,2}\s*ХОД\s*\]{1,2}\**:?/i;
 const PLANKEY = /^[\s*\-•]*\**(поступок|исход|люди|линия)\**\s*[:：]/i, ENDKEY = /^[\s*\-•]*\**(итог|время|рядом)\**\s*[:：]/i;
+/* Порой модель не останавливается: повторяет ответ с начала или сама играет за игрока дальше. Всё после первого итога, начиная с чужой реплики или новой метки хода, — не случившееся */
+const M_ROLE = /^[ \t*#]*\[\/?(?:user|assistant|human|system|игрок|пользователь|ведущий|ассистент)\][ \t*:]*$/im, M_MORE = /\**\[{1,2}\s*(?:ХОД|СЦЕНА)\s*\]{1,2}\**:?/i;
+function firstEnd(s){ const c = [s.search(M_ROLE), s.search(M_MORE)].filter(i => i >= 0); return (c.length ? s.slice(0, Math.min(...c)) : s).replace(/^[^\nа-яёa-z\d]*[\u3040-\u30ff\u3400-\u9fff][^\nа-яё]*$/gim, ''); }
 function splitAnswer(raw, live){
   let s = String(raw).replace(/<think(?:ing)?>[\s\S]*?(<\/think(?:ing)?>|$)/g, '').replace(/^[\s\S]*<\/think(?:ing)?>/, '').replace(/^[ \t#*]*(ХОД|СЦЕНА|ИТОГ)[ \t*:]*$/gm, '[[$1]]').replace(/^[ \t#]+(?=\**\[{1,2}\s*(?:ХОД|СЦЕНА|ИТОГ)\s*\])/gim, '').replace(/\**\[{1,2}\s*\/\s*(?:ХОД|СЦЕНА|ИТОГ)\s*\]{1,2}\**/gi, '').replace(/^\s*```\w*\n/, '').replace(/\n```\s*$/, ''), plan = '', end = '', m;
   if((m = s.match(M_SCENE))){ plan = s.slice(0, m.index).replace(M_PLAN, ''); s = s.slice(m.index + m[0].length); }
@@ -2527,6 +2530,7 @@ function splitAnswer(raw, live){
   } else if(live && s.trim().length < 12 && /^[\s*\[]*[ХСх]?/.test(s)) return {plan:'', scene:'', end:'', wait:true};
   if((m = s.match(M_END))){ end = s.slice(m.index + m[0].length); s = s.slice(0, m.index); }
   else { const L = s.split('\n'); let i = L.findIndex((x, j) => j > 0 && ENDKEY.test(x)); if(i > 0){ end = L.slice(i).join('\n'); s = L.slice(0, i).join('\n'); } }
+  end = firstEnd(end); const ro = s.search(M_ROLE); if(ro > 0) s = s.slice(0, ro);
   if(live) s = s.replace(/\n?\s*\**\[{1,2}[^\]\n]{0,12}$/, '');
   return {plan:plan.trim(), scene:s.replace(/\n{3,}/g, '\n\n').replace(/^\s*---+\s*|\s*---+\s*$/g, '').trim(), end:end.trim()};
 }
@@ -2665,7 +2669,7 @@ async function listModels(c){
 }
 
 /* ================= ХОД ИГРЫ ================= */
-const VERSION = '2.23';
+const VERSION = '2.24';
 let S = null, G = null, busy = false, ctl = null, live = null, stepJob = null;
 const DEFS = {conns:[], games:[], cur:'', light:'world', size:18, reveal:'soft', tries:2, peek:false, air:true, fb:null, last:null, recent:[], marks:{}};
 /* Хранилище: IndexedDB, иначе localStorage, иначе только память страницы (тогда предупреждаем) */
